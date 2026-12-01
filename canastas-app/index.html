@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#0F4C81" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Canastas" />
+  <meta name="apple-mobile-web-app-title" content="Canastillas TYM" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
-  <link rel="stylesheet" href="css/style.css" />
-  <title>Control de Canastas · Alpina</title>
+  <link rel="stylesheet" href="css/style.css?v=6" />
+  <title>Canastillas · TYM</title>
 </head>
 <body>
 
@@ -20,26 +20,30 @@
   <div class="login-card">
     <div class="login-logo">
       <div class="logo-mark">🧺</div>
-      <h1>Control de Canastas</h1>
-      <p>Alpina · Gestión de despachos</p>
+      <h1>Control de Canastillas</h1>
+      <p>TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</p>
     </div>
     <div id="login-error" class="login-error hidden"></div>
     <form id="login-form" novalidate>
       <div class="form-group">
-        <label for="login-username">Usuario</label>
-        <input id="login-username" class="form-control" type="text"
-          placeholder="Ingrese su usuario" autocomplete="username"
-          autocapitalize="none" required />
+        <label for="login-cedula">Cédula</label>
+        <input id="login-cedula" class="form-control form-control-lg" type="text"
+          placeholder="Número de cédula" autocomplete="username"
+          inputmode="numeric" pattern="[0-9]*" required />
       </div>
-      <div class="form-group" style="margin-bottom:1.25rem">
-        <label for="login-password">Contraseña</label>
-        <input id="login-password" class="form-control" type="password"
-          placeholder="Ingrese su contraseña" autocomplete="current-password" required />
+      <div class="form-group" style="margin-bottom:1.5rem">
+        <label for="login-pin">PIN</label>
+        <input id="login-pin" class="form-control form-control-lg" type="password"
+          placeholder="PIN de acceso" autocomplete="current-password"
+          inputmode="numeric" maxlength="8" required />
       </div>
       <button type="submit" class="btn btn-primary btn-block btn-xl">
-        Iniciar sesión
+        Ingresar
       </button>
     </form>
+    <p class="text-muted text-sm" style="text-align:center;margin-top:1.5rem">
+      Versión 1.0 · Solo tablet de bodega
+    </p>
   </div>
 </div>
 
@@ -50,526 +54,363 @@
   <header class="topbar">
     <div class="topbar-brand">
       <span class="brand-emoji">🧺</span>
-      <span>Canastas</span>
+      <span class="brand-name">Canastillas</span>
     </div>
     <div class="topbar-right">
       <div class="topbar-user-pill">
         <div class="user-avatar" id="user-avatar-initial">U</div>
-        <span class="user-name" id="current-user"></span>
+        <div class="user-info">
+          <span class="user-name"  id="current-user"></span>
+          <span class="user-roles" id="current-roles"></span>
+        </div>
       </div>
-      <button id="logout-btn">Salir</button>
+      <button id="logout-btn" class="btn-logout" title="Cerrar sesión">Salir</button>
     </div>
   </header>
 
   <div class="app-body">
 
-    <!-- ══════════════ SIDEBAR (tablet / desktop) ══════════════ -->
-    <nav class="sidebar">
-
-      <div class="sidebar-section">
-        <div class="sidebar-label">Principal</div>
-        <button class="nav-item" data-nav="dashboard">
-          <span class="nav-icon">📊</span> Dashboard
-        </button>
-        <button class="nav-item" data-nav="viajes">
-          <span class="nav-icon">🚛</span> Viajes
-        </button>
-        <button class="nav-item" data-nav="retornos">
-          <span class="nav-icon">📥</span> Retornos
-        </button>
-      </div>
-
-      <div class="nav-separator"></div>
-
-      <div class="sidebar-section">
-        <div class="sidebar-label">Personas</div>
-        <button class="nav-item" data-nav="conductores">
-          <span class="nav-icon">🧑‍✈️</span> Conductores
-        </button>
-        <button class="nav-item" data-nav="auxiliares">
-          <span class="nav-icon">👷</span> Auxiliares
-        </button>
-      </div>
-
-      <div class="nav-separator"></div>
-
-      <div class="sidebar-section">
-        <div class="sidebar-label">Zonas</div>
-        <button class="nav-item" data-nav="zonas">
-          <span class="nav-icon">📍</span> Stock por Zona
-        </button>
-        <button class="nav-item" data-nav="arrume">
-          <span class="nav-icon">🧺</span> Conteo Arrume
-        </button>
-        <button class="nav-item" data-nav="carga-excel" id="btn-nav-carga">
-          <span class="nav-icon">📂</span> Cargar Excel
-        </button>
-      </div>
-
-      <div class="nav-separator"></div>
-
-      <div class="sidebar-section">
-        <div class="sidebar-label">Clientes</div>
-        <button class="nav-item" data-nav="clientes">
-          <span class="nav-icon">🏢</span> Clientes
-        </button>
-      </div>
-
-      <div class="nav-separator"></div>
-
-      <div class="sidebar-section">
-        <button class="nav-item" data-nav="configuracion">
-          <span class="nav-icon">⚙️</span> Configuración
-        </button>
-      </div>
-
-      <!-- Acceso rápido nuevo despacho en sidebar -->
-      <div style="padding:1rem .75rem;margin-top:auto">
-        <button id="btn-nuevo-viaje-sidebar" class="btn btn-primary btn-block"
-          style="font-size:.875rem;min-height:50px">
-          + Nuevo despacho
-        </button>
-      </div>
-
+    <!-- ══════════════ SIDEBAR ══════════════ -->
+    <nav class="sidebar" id="sidebar">
+      <!-- Generado dinámicamente por app.js según roles -->
     </nav>
 
     <!-- ══════════════ MAIN CONTENT ══════════════ -->
     <main class="main-content">
 
-      <!-- ─────────────── DASHBOARD ─────────────── -->
+      <!-- ─────────── DASHBOARD ─────────── -->
       <section id="section-dashboard" class="section">
-
         <div class="section-header">
-          <h2 class="section-title">
-            <span class="section-icon">📊</span>Dashboard
-          </h2>
-          <button id="btn-nuevo-viaje-dash" class="btn btn-primary btn-sm">
-            + Nuevo despacho
-          </button>
+          <h2 class="section-title"><span class="section-icon">📊</span>Dashboard</h2>
         </div>
-
-        <!-- KPIs diferencia acumulada -->
-        <div class="metrics-hero" id="kpi-row"></div>
-
-        <!-- Alertas auxiliares + Viajes pendientes -->
-        <div class="dash-grid-2" style="margin-bottom:1.125rem">
-
-          <div class="alert-panel">
-            <div class="alert-panel-header">
-              <div class="alert-panel-title">⚠️ Auxiliares con diferencias</div>
-              <span class="alert-badge zero" id="dash-alertas-count">0</span>
-            </div>
-            <div id="dash-alertas-aux">
-              <div class="alert-empty">Cargando...</div>
+        <div id="dashboard-body">
+          <div class="dash-welcome-card">
+            <div class="dash-welcome-icon">🧺</div>
+            <div class="dash-welcome-text">
+              <div class="dash-welcome-title">Bienvenido, <span id="dash-nombre-usuario"></span></div>
+              <div class="dash-welcome-sub" id="dash-roles-label"></div>
             </div>
           </div>
-
-          <div class="alert-panel">
-            <div class="alert-panel-header">
-              <div class="alert-panel-title">🚛 Viajes sin retorno</div>
-              <span class="badge badge-orange" id="dash-abiertos-count">0</span>
-            </div>
-            <div style="padding:.375rem .875rem" id="dash-viajes-abiertos">
-              <div class="alert-empty">Cargando...</div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Diferencia por tipo -->
-        <div class="card" style="margin-bottom:1.125rem">
-          <div class="card-title">📉 Diferencia acumulada por tipo</div>
-          <div class="dif-banner" id="dash-diferencia"></div>
-        </div>
-
-        <!-- Últimos despachos + Gráfico -->
-        <div class="dash-grid-2">
-          <div class="card">
-            <div class="card-title">🕐 Últimos despachos</div>
-            <div id="dash-ultimos-viajes"></div>
-          </div>
-          <div class="card">
-            <div class="card-title">📈 Despachos vs Retornos</div>
-            <div id="dash-grafico-semanal"></div>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ─────────────── VIAJES ─────────────── -->
-      <section id="section-viajes" class="section">
-
-        <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">🚛</span>Viajes</h2>
-          <button id="btn-nuevo-viaje" class="btn btn-primary btn-sm">+ Nuevo despacho</button>
-        </div>
-
-        <!-- Filtros -->
-        <div class="card" style="margin-bottom:1rem;padding:1rem 1.125rem">
-          <div class="viajes-filters">
-            <div class="form-group" style="margin-bottom:0">
-              <label>Desde</label>
-              <input id="vf-desde" class="form-control" type="date" />
-            </div>
-            <div class="form-group" style="margin-bottom:0">
-              <label>Hasta</label>
-              <input id="vf-hasta" class="form-control" type="date" />
-            </div>
-            <div class="form-group" style="margin-bottom:0">
-              <label>Estado</label>
-              <select id="vf-estado" class="form-control">
-                <option value="todos">Todos</option>
-                <option value="abierto">Pendiente</option>
-                <option value="cerrado">Cerrado</option>
-                <option value="anulado">Anulado</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin-bottom:0;position:relative">
-              <label>Auxiliar (Responsable)</label>
-              <input id="vf-auxiliar-txt" class="form-control" type="text"
-                placeholder="🔍 Nombre o cédula..." autocomplete="off" />
-              <input type="hidden" id="vf-auxiliar" />
-              <div id="vf-auxiliar-list" class="inline-search-list hidden"></div>
-            </div>
-          </div>
-          <div style="display:flex;gap:.625rem;margin-top:.875rem;flex-wrap:wrap">
-            <button id="btn-vf-filtrar" class="btn btn-primary btn-sm">🔍 Filtrar</button>
-            <button id="btn-vf-limpiar" class="btn btn-secondary btn-sm">✕ Limpiar</button>
-            <button id="btn-vf-csv" class="btn btn-secondary btn-sm" style="margin-left:auto">⬇ Excel</button>
-          </div>
-        </div>
-
-        <!-- Totales -->
-        <div id="viajes-totales" class="totales-row"></div>
-
-        <!-- Tabla -->
-        <div class="table-wrapper">
-          <table class="data-table viajes-table">
-            <thead>
-              <tr>
-                <th style="min-width:130px">Viaje & Fecha</th>
-                <th style="min-width:200px">Auxiliar (Responsable)</th>
-                <th style="min-width:160px">Despacho</th>
-                <th style="min-width:160px">Retorno</th>
-                <th style="min-width:180px">Diferencia</th>
-                <th style="min-width:110px">Estado</th>
-                <th style="min-width:90px;text-align:center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="viajes-tbody">
-              <tr><td colspan="7" class="text-center text-muted" style="padding:2.5rem">Cargando...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-      </section>
-
-      <!-- ─────────────── RETORNOS ─────────────── -->
-      <section id="section-retornos" class="section">
-        <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📥</span>Registrar Retorno</h2>
-        </div>
-        <p class="text-muted mb-2" style="font-size:.9375rem">
-          Selecciona un viaje pendiente para registrar las canastas devueltas.
-        </p>
-        <div id="retornos-list"></div>
-      </section>
-
-      <!-- ─────────────── CONDUCTORES ─────────────── -->
-      <section id="section-conductores" class="section">
-        <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">🧑‍✈️</span>Conductores</h2>
-        </div>
-        <div class="form-group mb-2" style="max-width:400px">
-          <input id="search-conductores-input" class="form-control" type="text"
-            placeholder="🔍 Buscar por nombre o cédula..." autocomplete="off" />
-        </div>
-        <div id="conductores-list" class="persona-cards-grid"></div>
-      </section>
-
-      <!-- ─────────────── AUXILIARES ─────────────── -->
-      <section id="section-auxiliares" class="section">
-        <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">👷</span>Auxiliares</h2>
-        </div>
-
-        <!-- Filtros -->
-        <div class="card" style="margin-bottom:1rem;padding:1rem 1.125rem">
-          <div class="viajes-filters">
-            <div class="form-group" style="margin-bottom:0">
-              <label>Desde</label>
-              <input id="af-desde" class="form-control" type="date" />
-            </div>
-            <div class="form-group" style="margin-bottom:0">
-              <label>Hasta</label>
-              <input id="af-hasta" class="form-control" type="date" />
-            </div>
-            <div class="form-group" style="margin-bottom:0">
-              <label>Estado</label>
-              <select id="af-estado" class="form-control">
-                <option value="todos">Todos</option>
-                <option value="ok">✅ Ok</option>
-                <option value="warn">🟡 Con alerta</option>
-                <option value="crit">🔴 Crítico</option>
-                <option value="inactivo">⬜ Inactivo</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin-bottom:0">
-              <label>Nombre o cédula</label>
-              <input id="af-buscar" class="form-control" type="text"
-                placeholder="🔍 Buscar..." autocomplete="off" />
-            </div>
-          </div>
-          <div style="display:flex;gap:.625rem;margin-top:.875rem;flex-wrap:wrap">
-            <button id="btn-af-filtrar" class="btn btn-primary btn-sm">🔍 Filtrar</button>
-            <button id="btn-af-limpiar" class="btn btn-secondary btn-sm">✕ Limpiar</button>
-          </div>
-        </div>
-
-        <div id="aux-alertas-resumen" style="margin-bottom:1rem"></div>
-        <div id="auxiliares-list"
-          style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.875rem"></div>
-      </section>
-
-      <!-- ─────────────── ZONAS / STOCK DIARIO ─────────────── -->
-      <section id="section-zonas" class="section">
-        <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📍</span>Stock por Zona</h2>
-          <button class="btn btn-primary btn-sm" onclick="APP.abrirCargaExcel()">
-            📂 Cargar Excel
-          </button>
-        </div>
-
-        <!-- KPIs resumen -->
-        <div id="zonas-resumen" style="margin-bottom:1.125rem"></div>
-
-        <!-- Alerta si no hay stock hoy -->
-        <div id="zonas-alerta-carga" class="hidden"
-          style="background:var(--warning-light);border:2px solid var(--warning);border-radius:var(--radius);
-                 padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;gap:.875rem">
-          <span style="font-size:1.5rem">⚠️</span>
-          <div>
-            <div style="font-weight:800;color:var(--warning)">Sin stock cargado hoy</div>
-            <div style="font-size:.875rem;color:var(--gray-600)">
-              Carga el archivo Excel para habilitar el despacho por zona.
-            </div>
-          </div>
-          <button class="btn btn-primary btn-sm" style="margin-left:auto;flex-shrink:0"
-            onclick="APP.abrirCargaExcel()">Cargar ahora</button>
-        </div>
-
-        <!-- Tabla de zonas -->
-        <div id="zonas-tabla"></div>
-      </section>
-
-      <!-- ─────────────── ESTADO GENERAL CLIENTES ─────────────── -->
-      <section id="section-clientes-dashboard" class="section">
-        <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📊</span>Estado General</h2>
-        </div>
-
-        <div class="card" style="margin-bottom:1.125rem">
-          <div class="card-title">🧺 Distribución del inventario</div>
-          <div id="cli-estado-bar"></div>
-          <div id="cli-descuadre" style="margin-top:.625rem"></div>
-        </div>
-
-        <div class="kpi-row" style="margin-bottom:1.125rem">
-          <div class="kpi-card" style="border-left-color:var(--success)">
-            <div class="kpi-label">En Bodega</div>
-            <div class="kpi-value" id="cli-inv-bodega">—</div>
-            <div class="kpi-sub">canastillas</div>
-          </div>
-          <div class="kpi-card" style="border-left-color:var(--brand)">
-            <div class="kpi-label">En Clientes</div>
-            <div class="kpi-value" id="cli-inv-clientes">—</div>
-            <div class="kpi-sub">canastillas</div>
-          </div>
-          <div class="kpi-card" style="border-left-color:var(--warning)">
-            <div class="kpi-label">En Rutas</div>
-            <div class="kpi-value" id="cli-inv-rutas">—</div>
-            <div class="kpi-sub">canastillas</div>
-          </div>
-          <div class="kpi-card" style="border-left-color:var(--danger)">
-            <div class="kpi-label">Dañadas</div>
-            <div class="kpi-value" id="cli-inv-danadas">—</div>
-            <div class="kpi-sub">canastillas</div>
-          </div>
-          <div class="kpi-card" style="border-left-color:var(--gray-400)">
-            <div class="kpi-label">Total Sistema</div>
-            <div class="kpi-value" id="cli-inv-total">—</div>
-            <div class="kpi-sub">canastillas</div>
-          </div>
-        </div>
-
-        <div class="dash-grid-2" style="margin-bottom:1.125rem">
-          <div class="card">
-            <div class="card-title">📅 Este mes</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.625rem;margin-top:.25rem">
-              <div class="dif-item"><span class="dif-label">Entregas</span><span class="dif-val" id="cli-mes-entregas">—</span></div>
-              <div class="dif-item"><span class="dif-label">Retornos</span><span class="dif-val" id="cli-mes-retornos">—</span></div>
-              <div class="dif-item"><span class="dif-label">Bajas</span><span class="dif-val neg" id="cli-mes-bajas">—</span></div>
-              <div class="dif-item"><span class="dif-label">Neto</span><span class="dif-val" id="cli-mes-neto">—</span></div>
-            </div>
-          </div>
-          <div class="alert-panel">
-            <div class="alert-panel-header">
-              <div class="alert-panel-title">🚨 Alertas críticas</div>
-            </div>
-            <div style="padding:.375rem .875rem" id="cli-alertas"></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title-row">
-            <span class="card-title" style="margin-bottom:0">🏆 Top clientes por saldo</span>
-            <span class="text-muted text-sm">Toca para ver kardex</span>
-          </div>
-          <div id="cli-top-saldos"></div>
+          <!-- KPIs de inventario por tipo -->
+          <div class="kpi-row" id="dash-kpi-row" style="margin-bottom:1.25rem"></div>
+          <!-- Panel de accesos rápidos según rol -->
+          <div class="dash-accesos" id="dash-accesos"></div>
         </div>
       </section>
 
-      <!-- ─────────────── CLIENTES ─────────────── -->
-      <section id="section-clientes" class="section">
+      <!-- ─────────── IMPORTAR PROGRAMACIÓN ─────────── -->
+      <section id="section-importar-programacion" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">📂</span>Importar programación</h2>
+        </div>
+        <div class="card" style="max-width:640px">
+          <div class="card-title">Separación Amigable · Excel</div>
+          <p class="text-muted text-sm mb-2">
+            Sube la hoja <strong>INFORMACION</strong> del Excel de Separación Amigable.
+            La app leerá las columnas <code>batch</code>, <code>CAJA_REAL</code>,
+            <code>NRO_PEDIDO</code>, <code>DOCUMENTO</code>, <code>NOMBRE_CLIENTE</code>,
+            <code>FECHA_PICKING</code> y <code>ESTADO_CAJA</code>.
+          </p>
+          <div class="form-group">
+            <label>Fecha de operación</label>
+            <input id="imp-fecha-operacion" class="form-control" type="date" />
+            <small class="text-muted">Por defecto: mañana. Editable antes de confirmar.</small>
+          </div>
+          <div class="file-drop-zone" id="imp-drop-zone" onclick="document.getElementById('imp-file').click()">
+            <div class="file-drop-icon">📂</div>
+            <div class="file-drop-label">Toca para seleccionar el archivo .xlsx</div>
+            <div class="file-drop-hint" id="imp-file-name">Ningún archivo seleccionado</div>
+          </div>
+          <input id="imp-file" type="file" accept=".xlsx,.xls" class="hidden" />
+          <div id="imp-preview" class="hidden" style="margin-top:1rem"></div>
+          <div style="margin-top:1rem;display:flex;gap:.75rem;flex-wrap:wrap">
+            <button id="btn-imp-procesar" class="btn btn-primary" disabled>
+              📊 Procesar archivo
+            </button>
+            <button id="btn-imp-confirmar" class="btn btn-success hidden">
+              ✓ Confirmar y guardar
+            </button>
+            <button id="btn-imp-cancelar" class="btn btn-secondary hidden">
+              ✕ Cancelar
+            </button>
+          </div>
+        </div>
+        <div class="card" style="max-width:640px;margin-top:1rem">
+          <div class="card-title">Tabla zona → tipo de canastilla</div>
+          <p class="text-muted text-sm mb-2">
+            Cada zona tiene un tipo asignado. La app lo lee automáticamente al importar.
+            El administrador puede cambiarlo aquí.
+          </p>
+          <div id="zona-tipo-tabla"></div>
+        </div>
+      </section>
+
+      <!-- ─────────── TABLERO DE ZONAS ─────────── -->
+      <section id="section-tablero-zonas" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">📍</span>Zonas del día</h2>
+          <div id="tablero-fecha-label" class="badge badge-blue"></div>
+        </div>
+        <!-- Resumen estados -->
+        <div class="kpi-row" id="tablero-resumen-kpi" style="margin-bottom:1rem"></div>
+        <!-- Lista de zonas con estado -->
+        <div id="tablero-zonas-lista"></div>
+      </section>
+
+      <!-- ─────────── CARGUE ─────────── -->
+      <section id="section-cargue" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">🚛</span>Cargue al vehículo</h2>
+          <button id="btn-nuevo-cargue" class="btn btn-primary btn-sm">+ Nuevo cargue</button>
+        </div>
+        <div id="cargue-lista"></div>
+      </section>
+
+      <!-- ─────────── RECIBO Y CUADRE ─────────── -->
+      <section id="section-recibo-cuadre" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">📥</span>Recibo y cuadre</h2>
+        </div>
+        <div id="recibo-cuadre-lista"></div>
+      </section>
+
+      <!-- ─────────── FALTANTES ─────────── -->
+      <section id="section-faltantes" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">⚠️</span>Faltantes y disputas</h2>
+        </div>
+        <div id="faltantes-lista"></div>
+      </section>
+
+      <!-- ─────────── MULA ALPINA ─────────── -->
+      <section id="section-mula-alpina" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">🏭</span>Mula Alpina</h2>
+          <button id="btn-nueva-mula" class="btn btn-primary btn-sm">+ Registrar mula</button>
+        </div>
+        <div id="mula-lista"></div>
+      </section>
+
+      <!-- ─────────── CLIENTES ─────────── -->
+      <section id="section-clientes" class="section hidden">
         <div class="section-header">
           <h2 class="section-title"><span class="section-icon">🏢</span>Clientes</h2>
           <button id="btn-nuevo-cliente" class="btn btn-primary btn-sm">+ Nuevo cliente</button>
         </div>
-        <div class="form-group mb-2" style="max-width:400px">
+        <div class="form-group mb-2" style="max-width:420px">
           <input id="search-clientes-input" class="form-control" type="text"
             placeholder="🔍 Buscar cliente..." autocomplete="off" />
         </div>
-        <div id="clientes-kardex-list"></div>
+        <div id="clientes-lista"></div>
       </section>
 
-      <!-- ─────────────── CONTEO ARRUME ─────────────── -->
-      <section id="section-arrume" class="section">
-
+      <!-- ─────────── NÓMINA ─────────── -->
+      <section id="section-nomina" class="section hidden">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">🧺</span>Conteo Arrume</h2>
-          <button class="btn btn-primary btn-sm" id="btn-guardar-arrume">
-            💾 Guardar conteo
+          <h2 class="section-title"><span class="section-icon">💰</span>Nómina · Faltantes por quincena</h2>
+        </div>
+        <div id="nomina-body"></div>
+      </section>
+
+      <!-- ─────────── MIS ACTAS ─────────── -->
+      <section id="section-mis-actas" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">📋</span>Mis actas</h2>
+        </div>
+        <p class="text-muted text-sm mb-2">
+          Actas firmadas por ti y faltantes que se te hayan atribuido.
+        </p>
+        <div id="mis-actas-lista"></div>
+      </section>
+
+      <!-- ─────────── INFORMES ─────────── -->
+      <section id="section-informes" class="section hidden">
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">📈</span>Informes</h2>
+        </div>
+        <div class="dash-grid-2">
+          <button class="report-card" data-report="inventario-total">
+            <span class="report-icon">📦</span>
+            <span class="report-label">Inventario total</span>
+            <span class="report-desc">Bodega · vehículos · clientes · cobrados</span>
+          </button>
+          <button class="report-card" data-report="saldo-alpina">
+            <span class="report-icon">🏭</span>
+            <span class="report-label">Saldo con Alpina</span>
+            <span class="report-desc">Recibidas, devueltas y saldo pendiente</span>
+          </button>
+          <button class="report-card" data-report="faltantes-auxiliar">
+            <span class="report-icon">⚠️</span>
+            <span class="report-label">Faltantes por auxiliar</span>
+            <span class="report-desc">Cantidad y valor por quincena</span>
+          </button>
+          <button class="report-card" data-report="kardex-cliente">
+            <span class="report-icon">🏢</span>
+            <span class="report-label">Kardex por cliente</span>
+            <span class="report-desc">Saldo y movimientos de cada cliente</span>
+          </button>
+          <button class="report-card" data-report="cumplimiento-dia">
+            <span class="report-icon">✅</span>
+            <span class="report-label">Cumplimiento del día</span>
+            <span class="report-desc">Zonas programadas, liberadas y cerradas</span>
           </button>
         </div>
-
-        <p class="text-muted" style="font-size:.9rem;margin-bottom:1rem;line-height:1.6">
-          Ingresa las cantidades contadas <strong>físicamente en el cuarto</strong> antes de salir a ruta.
-          Se compara contra el stock que facturación cargó la noche anterior.
-        </p>
-
-        <!-- Resumen KPIs -->
-        <div id="arrume-resumen" style="margin-bottom:1.125rem"></div>
-
-        <!-- Barra de progreso -->
-        <div style="margin-bottom:1.125rem">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.375rem">
-            <span style="font-size:.8rem;font-weight:700;color:var(--gray-600)">Progreso del conteo</span>
-            <span id="arrume-progress-label" style="font-size:.8rem;color:var(--gray-500)">0 / 0 zonas contadas</span>
-          </div>
-          <div style="background:var(--gray-200);border-radius:var(--radius-full);height:8px;overflow:hidden">
-            <div id="arrume-progress-bar" style="height:100%;background:var(--success);border-radius:var(--radius-full);width:0%;transition:width .3s ease"></div>
-          </div>
-        </div>
-
-        <!-- Tabla conteo -->
-        <div id="arrume-body">
-          <div class="table-wrapper">
-            <table class="data-table arrume-table">
-              <thead>
-                <tr>
-                  <th style="min-width:120px">Zona</th>
-                  <th class="th-num" style="min-width:80px">Fact.<br>Grandes</th>
-                  <th class="th-num" style="min-width:80px">Fact.<br>Pequeñas</th>
-                  <th class="th-num" style="min-width:120px">Físico<br>Grandes</th>
-                  <th class="th-num" style="min-width:120px">Físico<br>Pequeñas</th>
-                  <th class="th-num" style="min-width:80px">Dif.<br>Grandes</th>
-                  <th class="th-num" style="min-width:80px">Dif.<br>Pequeñas</th>
-                  <th style="min-width:100px;text-align:center">Estado</th>
-                </tr>
-              </thead>
-              <tbody id="arrume-tbody">
-                <tr><td colspan="8" class="text-center text-muted" style="padding:2.5rem">Cargando...</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Botón guardar al final de la tabla -->
-          <div style="margin-top:1.25rem;display:flex;gap:.75rem;flex-wrap:wrap">
-            <button class="btn btn-primary btn-block btn-lg" id="btn-guardar-arrume-bottom">
-              💾 Guardar todo el conteo
-            </button>
-          </div>
-        </div>
-
+        <div id="informe-resultado" class="hidden" style="margin-top:1.25rem"></div>
       </section>
 
-      <!-- ─────────────── CONFIGURACIÓN ─────────────── -->
-      <section id="section-configuracion" class="section">
+      <!-- ─────────── CONFIGURACIÓN ─────────── -->
+      <section id="section-configuracion" class="section hidden">
         <div class="section-header">
           <h2 class="section-title"><span class="section-icon">⚙️</span>Configuración</h2>
         </div>
-        <div class="config-cols">
-          <div class="card">
-            <div class="card-title">📦 Inventario Teórico Inicial</div>
-            <p class="text-muted text-sm mb-2">
-              Punto de partida para calcular la diferencia acumulada.
-            </p>
-            <hr class="divider" />
-            <form id="form-inventario-inicial" novalidate>
-              <div class="form-row-3" style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem">
-                <div class="form-group">
-                  <label>Grandes</label>
-                  <input id="inv-grandes"  class="form-control" type="number" min="0" value="0" />
-                </div>
-                <input id="inv-medianas" type="hidden" value="0" />
-                <div class="form-group">
-                  <label>Pequeñas</label>
-                  <input id="inv-pequenas" class="form-control" type="number" min="0" value="0" />
-                </div>
-                <div class="form-group">
-                  <label>Estibas</label>
-                  <input id="inv-estibas"  class="form-control" type="number" min="0" value="0" />
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary">Guardar inventario</button>
-            </form>
-          </div>
 
-          <div class="danger-zone">
-            <div class="danger-zone-title">⚠️ Zona de peligro</div>
-            <p>Elimina todos los viajes y reinicia los contadores. Esta acción no se puede deshacer.</p>
-            <button id="btn-reset-viajes" class="btn btn-danger btn-sm">🗑 Reiniciar viajes</button>
+        <div class="config-tabs" id="config-tabs">
+          <button class="config-tab active" data-tab="usuarios">👥 Usuarios</button>
+          <button class="config-tab" data-tab="valores">💲 Valores</button>
+          <button class="config-tab" data-tab="zonas">📍 Zonas</button>
+          <button class="config-tab" data-tab="vehiculos">🚛 Vehículos</button>
+          <button class="config-tab" data-tab="textos">📝 Textos de actas</button>
+          <button class="config-tab" data-tab="parametros">🔧 Parámetros</button>
+        </div>
+
+        <!-- ── Pestaña Usuarios ── -->
+        <div id="config-tab-usuarios" class="config-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+            <h3 style="margin:0;font-size:1rem;font-weight:700">Usuarios del sistema</h3>
+            <button id="btn-nuevo-usuario" class="btn btn-primary btn-sm">+ Nuevo usuario</button>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Cédula</th>
+                  <th>Cargo</th>
+                  <th>Roles</th>
+                  <th style="text-align:center">Estado</th>
+                  <th style="text-align:center;min-width:100px">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="usuarios-tbody">
+                <tr><td colspan="6" class="text-center text-muted" style="padding:2rem">Cargando...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
+
+        <!-- ── Pestaña Valores ── -->
+        <div id="config-tab-valores" class="config-panel hidden">
+          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Valores de cobro por tipo</h3>
+          <div id="valores-lista" style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem"></div>
+          <div class="card" style="max-width:420px">
+            <div class="card-title">Actualizar valor</div>
+            <p class="text-muted text-sm mb-2">
+              Al actualizar se cierra el valor actual y se crea uno nuevo con la fecha vigente.
+              Las actas firmadas conservan el valor que tenían.
+            </p>
+            <form id="form-nuevo-valor" novalidate>
+              <div class="form-group">
+                <label>Tipo de canastilla</label>
+                <select id="val-tipo" class="form-control">
+                  <option value="grande">Grande (Alpina)</option>
+                  <option value="mediana">Mediana (Alpina)</option>
+                  <option value="pequena">Pequeña (TYM)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Nuevo valor (COP)</label>
+                <input id="val-valor" class="form-control" type="number" min="1000" step="500"
+                  placeholder="ej. 15000" required />
+              </div>
+              <div class="form-group">
+                <label>Vigente desde</label>
+                <input id="val-desde" class="form-control" type="date" required />
+              </div>
+              <button type="submit" class="btn btn-primary">Guardar nuevo valor</button>
+            </form>
+          </div>
+          <div class="card" style="max-width:640px;margin-top:1rem">
+            <div class="card-title">Historial de valores</div>
+            <div id="valores-historial"></div>
+          </div>
+        </div>
+
+        <!-- ── Pestaña Zonas ── -->
+        <div id="config-tab-zonas" class="config-panel hidden">
+          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Tabla zona → tipo de canastilla</h3>
+          <p class="text-muted text-sm mb-2">
+            Asigna el tipo por defecto de cada zona. Se aplica al importar la programación.
+          </p>
+          <div id="zonas-config-lista"></div>
+        </div>
+
+        <!-- ── Pestaña Vehículos ── -->
+        <div id="config-tab-vehiculos" class="config-panel hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+            <h3 style="margin:0;font-size:1rem;font-weight:700">Vehículos</h3>
+            <button id="btn-nuevo-vehiculo" class="btn btn-primary btn-sm">+ Nuevo vehículo</button>
+          </div>
+          <div id="vehiculos-lista"></div>
+        </div>
+
+        <!-- ── Pestaña Textos de actas ── -->
+        <div id="config-tab-textos" class="config-panel hidden">
+          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Textos de actas</h3>
+          <p class="text-muted text-sm mb-2">
+            Estos textos se imprimen en las actas firmadas. Validar con el Asesor Externo
+            de Gestión Humana antes de producción. Usa <code>[nombre]</code>,
+            <code>[numero]</code>, <code>[placa]</code>, <code>[zonas]</code>,
+            <code>[fecha]</code>, <code>[hora]</code>, <code>[X]</code>,
+            <code>[valor]</code> como marcadores de posición.
+          </p>
+          <form id="form-textos-actas" novalidate>
+            <div class="form-group">
+              <label>Texto del acta de cargue</label>
+              <textarea id="texto-acta-cargue" class="form-control" rows="8"
+                style="font-size:.85rem;line-height:1.6"></textarea>
+            </div>
+            <div class="form-group">
+              <label>Texto del acta de cuadre con faltante</label>
+              <textarea id="texto-acta-cuadre" class="form-control" rows="6"
+                style="font-size:.85rem;line-height:1.6"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar textos</button>
+          </form>
+        </div>
+
+        <!-- ── Pestaña Parámetros ── -->
+        <div id="config-tab-parametros" class="config-panel hidden">
+          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Parámetros generales</h3>
+          <form id="form-parametros" novalidate style="max-width:480px">
+            <div class="form-group">
+              <label>Hora límite de importación (alerta)</label>
+              <input id="param-hora-alerta" class="form-control" type="time" />
+              <small class="text-muted">Si a esta hora no hay programación, se alerta al facturador y al despachador.</small>
+            </div>
+            <div class="form-group">
+              <label>Reparto de faltante entre dos auxiliares</label>
+              <select id="param-reparto" class="form-control">
+                <option value="50/50">50 / 50 — partes iguales</option>
+                <option value="proporcional">Proporcional a las zonas de cada uno</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar parámetros</button>
+          </form>
+        </div>
+
       </section>
 
     </main>
   </div>
 
   <!-- ══════════════ BOTTOM NAV (mobile) ══════════════ -->
-  <nav class="bottom-nav">
-    <button class="nav-item" data-nav="dashboard">
-      <span class="nav-icon">📊</span>Inicio
-    </button>
-    <button class="nav-item" data-nav="viajes">
-      <span class="nav-icon">🚛</span>Viajes
-    </button>
-    <button class="nav-item" data-nav="retornos">
-      <span class="nav-icon">📥</span>Retorno
-    </button>
-    <button class="nav-item" data-nav="auxiliares">
-      <span class="nav-icon">👷</span>Auxiliares
-    </button>
-    <button class="nav-item" data-nav="clientes">
-      <span class="nav-icon">🏢</span>Clientes
-    </button>
+  <nav class="bottom-nav" id="bottom-nav">
+    <!-- Generado dinámicamente igual que el sidebar -->
   </nav>
 
 </div><!-- /#app-screen -->
 
-<!-- ══════════════ OVERLAYS ══════════════ -->
-
-<!-- Drawer -->
+<!-- ══════════════ DRAWER ══════════════ -->
 <div id="drawer-overlay" class="hidden">
   <div id="drawer-panel">
     <div class="drawer-header">
@@ -580,7 +421,7 @@
   </div>
 </div>
 
-<!-- Modal -->
+<!-- ══════════════ MODAL ══════════════ -->
 <div id="modal-overlay" class="modal-overlay hidden">
   <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-title" id="modal-title"></div>
@@ -592,30 +433,22 @@
   </div>
 </div>
 
-<!-- Toasts -->
+<!-- ══════════════ TOASTS ══════════════ -->
 <div id="toast-container" aria-live="polite"></div>
 
-<!-- Spinner -->
+<!-- ══════════════ SPINNER ══════════════ -->
 <div id="global-spinner" class="hidden">
   <div class="spinner-ring"></div>
 </div>
 
-<!-- Scripts -->
+<!-- ══════════════ SCRIPTS ══════════════ -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="js/db-arrume.js?v=5"></script>
-<script src="js/auth.js?v=5"></script>
-<script src="js/db.js?v=5"></script>
-<script src="js/db-viajes.js?v=5"></script>
-<script src="js/db-clientes.js?v=5"></script>
-<script src="js/db-zonas.js?v=5"></script>
-<script src="js/firma.js?v=5"></script>
-<script src="js/export-excel.js?v=5"></script>
-<script src="js/ui.js?v=5"></script>
-<script src="js/ui-viajes.js?v=5"></script>
-<script src="js/ui-clientes.js?v=5"></script>
-<script src="js/ui-zonas.js?v=5"></script>
-<script src="js/ui-arrume.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/auth.js?v=6"></script>
+<script src="js/db.js?v=6"></script>
+<script src="js/firma.js?v=6"></script>
+<script src="js/ui.js?v=6"></script>
+<script src="js/ui-config.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 
 </body>
 </html>

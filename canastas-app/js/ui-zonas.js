@@ -147,16 +147,14 @@ const UI_ZONAS = (() => {
     document.addEventListener('keydown', onKey);
 
     try {
-      const [stock, viajes, zonas, conductores, auxiliares] = await Promise.all([
+      const [stock, viajes, zonas, auxiliares] = await Promise.all([
         DB_ZONAS.getStockZonaHoy(zonaId),
         DB_ZONAS.getViajesPorZona(zonaId, 30),
         DB_ZONAS.getZonas(),
-        DB_VIAJES.getConductores(),
         DB.getAuxiliares(),
       ]);
 
       const zona     = zonas.find(z => z.id === zonaId);
-      const condMap  = {}; conductores.forEach(c => { condMap[c.id] = c.nombre; });
       const auxMap   = {}; auxiliares.forEach(a => { auxMap[a.id]  = a.nombre; });
 
       document.getElementById('zd-sub').textContent =
@@ -215,7 +213,6 @@ const UI_ZONAS = (() => {
         html += `<div class="aux-tl-date-label" style="margin-top:.5rem">🚛 Últimos viajes de esta zona</div>
           <div class="aux-timeline">
           ${viajes.map(v => {
-            const cond = condMap[v.conductor_id] || '—';
             const aux  = auxMap[v.auxiliar_id]   || '—';
             const icon = v.estado === 'cerrado' ? 't-cerrado' : v.estado === 'anulado' ? 't-anulado' : 't-pendiente';
             const badge = v.estado === 'abierto'
@@ -229,7 +226,7 @@ const UI_ZONAS = (() => {
               <div class="aux-tl-content">
                 <div class="aux-tl-tipo">${UI.escapeHtml(v.numero_viaje)} ${badge}</div>
                 <div class="aux-tl-ref">📤 ${total} cubetas · 👷 ${UI.escapeHtml(aux)}</div>
-                <div class="aux-tl-meta"><span>📅 ${v.fecha}</span><span>🧑‍✈️ ${UI.escapeHtml(cond)}</span></div>
+                <div class="aux-tl-meta"><span>📅 ${v.fecha}</span></div>
               </div>
             </div>`;
           }).join('')}

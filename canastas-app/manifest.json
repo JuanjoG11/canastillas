@@ -1,7 +1,7 @@
 {
-  "name": "Control de Canastas",
-  "short_name": "Canastas",
-  "description": "Sistema de control de inventario de canastas para auxiliares y clientes",
+  "name": "Canastillas TYM",
+  "short_name": "Canastillas",
+  "description": "Control de canastillas Alpina · TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait-primary",

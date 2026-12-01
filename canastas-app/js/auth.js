@@ -1,37 +1,93 @@
 /**
- * auth.js - Authentication module for Control de Canastas PWA
- * Hardcoded admin users, session via sessionStorage
+ * auth.js — Autenticación por cédula + PIN con roles
+ * Control de Canastillas TYM · Fase 1
+ *
+ * El login consulta la tabla `usuarios` en Supabase.
+ * La sesión se guarda en sessionStorage y expira al cerrar el tab.
+ * Los roles controlan qué secciones ve cada usuario.
  */
 
 const AUTH = (() => {
-  const SESSION_KEY = 'canastas_session';
 
-  const USERS = {
-    admin1: 'admin123',
-    admin2: 'admin456',
-    admin3: 'admin789',
+  const SESSION_KEY = 'tym_canastillas_session';
+
+  const SUPABASE_URL  = 'https://oghprxgonszqtoslreod.supabase.co';
+  const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9naHByeGdvbnN6cXRvc2xyZW9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MzE4NjYsImV4cCI6MjEwMDIwNzg2Nn0.tXmRLkAXjXl2w2mRhm8IYgkmBm5qfoUtijLT6Mjf2j4';
+
+  // ─── Definición de roles y sus permisos de navegación ──────────────────────
+  // Cada rol tiene la lista de secciones a las que puede navegar.
+  // 'configuracion' solo para administrador.
+  const ROL_SECCIONES = {
+    facturador:      ['dashboard', 'importar-programacion'],
+    despachador:     ['dashboard', 'tablero-zonas'],
+    aux_despacho:    ['dashboard', 'cargue'],
+    aux_entrega:     ['dashboard', 'mis-actas'],
+    aux_recibo:      ['dashboard', 'recibo-cuadre'],
+    lider_descargue: ['dashboard', 'mula-alpina'],
+    lider_comercial: ['dashboard', 'clientes'],
+    jefe_logistico:  ['dashboard', 'tablero-zonas', 'cargue', 'recibo-cuadre',
+                      'faltantes', 'clientes', 'mula-alpina', 'informes'],
+    gestion_humana:  ['dashboard', 'nomina', 'informes'],
+    administrador:   ['dashboard', 'importar-programacion', 'tablero-zonas',
+                      'cargue', 'recibo-cuadre', 'faltantes', 'mula-alpina',
+                      'clientes', 'nomina', 'informes', 'configuracion'],
+    lider_proceso:   ['dashboard', 'informes'],
   };
 
-  function login(username, password) {
-    const trimUser = (username || '').trim();
-    const trimPass = (password || '').trim();
+  // Etiquetas y orden del menú
+  const MENU_ITEMS = [
+    { id: 'dashboard',             label: 'Dashboard',           icon: '📊' },
+    { id: 'importar-programacion', label: 'Importar programación',icon: '📂' },
+    { id: 'tablero-zonas',         label: 'Zonas del día',       icon: '📍' },
+    { id: 'cargue',                label: 'Cargue',              icon: '🚛' },
+    { id: 'recibo-cuadre',         label: 'Recibo y cuadre',     icon: '📥' },
+    { id: 'faltantes',             label: 'Faltantes',           icon: '⚠️' },
+    { id: 'mula-alpina',           label: 'Mula Alpina',         icon: '🏭' },
+    { id: 'clientes',              label: 'Clientes',            icon: '🏢' },
+    { id: 'nomina',                label: 'Nómina',              icon: '💰' },
+    { id: 'informes',              label: 'Informes',            icon: '📈' },
+    { id: 'mis-actas',             label: 'Mis actas',           icon: '📋' },
+    { id: 'configuracion',         label: 'Configuración',       icon: '⚙️' },
+  ];
 
-    if (!trimUser || !trimPass) {
-      throw new Error('Ingrese usuario y contraseña');
+  // ─── Login ──────────────────────────────────────────────────────────────────
+  async function login(cedula, pin) {
+    const c = (cedula || '').trim();
+    const p = (pin    || '').trim();
+    if (!c || !p) throw new Error('Ingrese su cédula y PIN');
+
+    const url = `${SUPABASE_URL}/rest/v1/usuarios` +
+                `?cedula=eq.${encodeURIComponent(c)}&activo=eq.true&select=*`;
+    const res = await fetch(url, {
+      headers: {
+        'apikey':        SUPABASE_ANON,
+        'Authorization': 'Bearer ' + SUPABASE_ANON,
+      },
+    });
+    if (!res.ok) throw new Error('Error de conexión con el servidor');
+    const data = await res.json();
+
+    if (!data || data.length === 0) {
+      throw new Error('Cédula no encontrada o usuario inactivo');
+    }
+    const usuario = data[0];
+    if (usuario.pin !== p) {
+      throw new Error('PIN incorrecto');
     }
 
-    if (USERS[trimUser] && USERS[trimUser] === trimPass) {
-      const session = {
-        username: trimUser,
-        loginTime: new Date().toISOString(),
-      };
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      return session;
-    }
-
-    throw new Error('Usuario o contraseña incorrectos');
+    const session = {
+      id:        usuario.id,
+      cedula:    usuario.cedula,
+      nombre:    usuario.nombre,
+      cargo:     usuario.cargo  || '',
+      roles:     usuario.roles  || [],
+      loginTime: new Date().toISOString(),
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    return session;
   }
 
+  // ─── Sesión ─────────────────────────────────────────────────────────────────
   function logout() {
     sessionStorage.removeItem(SESSION_KEY);
   }
@@ -40,18 +96,49 @@ const AUTH = (() => {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
       return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-      return null;
-    }
+    } catch { return null; }
   }
 
-  function isLoggedIn() {
-    return getSession() !== null;
+  function isLoggedIn() { return getSession() !== null; }
+
+  function getCurrentUser()  { return getSession()?.nombre  || null; }
+  function getCurrentUserId(){ return getSession()?.id      || null; }
+  function getCurrentRoles() { return getSession()?.roles   || []; }
+
+  // ─── Permisos ────────────────────────────────────────────────────────────────
+  function tieneRol(rol) {
+    return getCurrentRoles().includes(rol);
   }
 
-  function getCurrentUser() {
-    const session = getSession();
-    return session ? session.username : null;
+  function tieneAlgunRol(...roles) {
+    const actuales = getCurrentRoles();
+    return roles.some(r => actuales.includes(r));
+  }
+
+  /**
+   * Devuelve la lista de secciones a las que tiene acceso el usuario actual,
+   * unión de todas las secciones de cada uno de sus roles.
+   */
+  function seccionesPermitidas() {
+    const roles   = getCurrentRoles();
+    const allowed = new Set();
+    roles.forEach(rol => {
+      (ROL_SECCIONES[rol] || []).forEach(s => allowed.add(s));
+    });
+    return allowed;
+  }
+
+  function puedeVer(seccion) {
+    return seccionesPermitidas().has(seccion);
+  }
+
+  /**
+   * Devuelve los items del menú visibles para el usuario actual,
+   * en el orden definido en MENU_ITEMS.
+   */
+  function menuVisible() {
+    const allowed = seccionesPermitidas();
+    return MENU_ITEMS.filter(item => allowed.has(item.id));
   }
 
   return {
@@ -60,5 +147,13 @@ const AUTH = (() => {
     getSession,
     isLoggedIn,
     getCurrentUser,
+    getCurrentUserId,
+    getCurrentRoles,
+    tieneRol,
+    tieneAlgunRol,
+    puedeVer,
+    seccionesPermitidas,
+    menuVisible,
+    MENU_ITEMS,
   };
 })();

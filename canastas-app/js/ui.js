@@ -521,6 +521,39 @@ const UI = (() => {
     }
   }
 
+  // ─── Drawer genérico ───────────────────────────────────────────────────────
+  /**
+   * Abre el drawer lateral con formulario genérico.
+   * @param {string}   title      Título del drawer
+   * @param {Function} bodyFn     Función síncrona o async que devuelve HTML
+   * @param {Function} [onSubmit] Callback al enviar el formulario interno (si existe)
+   */
+  async function openDrawer(title, bodyFn, onSubmit) {
+    const overlay  = document.getElementById('drawer-overlay');
+    const titleEl  = document.getElementById('drawer-title');
+    const bodyEl   = document.getElementById('drawer-body');
+    if (!overlay || !titleEl || !bodyEl) return;
+
+    titleEl.textContent = title;
+    bodyEl.innerHTML    = '<div style="text-align:center;padding:2rem;color:var(--gray-400)">Cargando...</div>';
+    overlay.classList.remove('hidden');
+
+    const html = await Promise.resolve(typeof bodyFn === 'function' ? bodyFn() : bodyFn);
+    bodyEl.innerHTML = html || '';
+
+    // Si hay un formulario y se pasó onSubmit, bindear el submit
+    if (onSubmit) {
+      const form = bodyEl.querySelector('form');
+      if (form) {
+        form.addEventListener('submit', e => { e.preventDefault(); onSubmit(); });
+      }
+    }
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawer-overlay')?.classList.add('hidden');
+  }
+
   // ─── escapeHtml ────────────────────────────────────────────────────────────
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -531,6 +564,7 @@ const UI = (() => {
 
   return {
     toast, showModal, confirmModal, closeModal, setLoading, showSection,
+    openDrawer, closeDrawer,
     renderAuxiliares, showHistorialAuxiliar, escapeHtml,
   };
 })();

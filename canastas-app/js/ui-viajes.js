@@ -54,11 +54,7 @@ const UI_VIAJES = (() => {
       if (abiertos.length === 0) {
         dashAbiertosEl.innerHTML = '<div class="alert-empty">✅ Sin viajes pendientes</div>';
       } else {
-        const [conductores, auxiliares] = await Promise.all([
-          DB_VIAJES.getConductores(),
-          DB.getAuxiliares(),
-        ]);
-        const condMap = {}; conductores.forEach(c => { condMap[c.id] = c.nombre; });
+        const auxiliares = await DB.getAuxiliares();
         const auxMap  = {}; auxiliares.forEach(a => { auxMap[a.id]  = a.nombre; });
 
         dashAbiertosEl.innerHTML = abiertos.map(v => {
@@ -98,18 +94,14 @@ const UI_VIAJES = (() => {
       if (ultimos.length === 0) {
         dashUltimosEl.innerHTML = '<p class="text-muted text-sm">No hay viajes registrados</p>';
       } else {
-        const [conductores2, auxiliares2] = await Promise.all([
-          DB_VIAJES.getConductores(),
-          DB.getAuxiliares(),
-        ]);
-        const cMap = {}; conductores2.forEach(c => { cMap[c.id] = c.nombre; });
+        const auxiliares2 = await DB.getAuxiliares();
         const aMap = {}; auxiliares2.forEach(a => { aMap[a.id] = a.nombre; });
 
         dashUltimosEl.innerHTML = ultimos.map(v => {
           return `<div class="viaje-dash-row">
             <div>
               <div style="font-size:.875rem;font-weight:700">${UI.escapeHtml(v.numero_viaje)} · ${UI.escapeHtml(v.placa)}</div>
-              <div class="text-muted text-xs">👷 ${abrevNombre(aMap[v.auxiliar_id] || '')}${cMap[v.conductor_id] ? ` · 🧑‍✈️ ${abrevNombre(cMap[v.conductor_id])}` : ''} · ${formatFecha(v.fecha)}</div>
+              <div class="text-muted text-xs">👷 ${abrevNombre(aMap[v.auxiliar_id] || '')} · ${formatFecha(v.fecha)}</div>
             </div>
             <span class="badge ${ESTADOS_BADGE[v.estado] || 'badge-gray'}">${ESTADOS_LABEL[v.estado]}</span>
           </div>`;
@@ -272,13 +264,11 @@ const UI_VIAJES = (() => {
   async function renderViajes(filtros = {}) {
     UI.setLoading(true);
     try {
-      const [viajes, conductores, auxiliares] = await Promise.all([
+      const [viajes, auxiliares] = await Promise.all([
         DB_VIAJES.getViajes(500),
-        DB_VIAJES.getConductores(),
         DB.getAuxiliares(),
       ]);
 
-      const condMap = {}; conductores.forEach(c => { condMap[c.id] = c.nombre; });
       const auxMap  = {}; auxiliares.forEach(a => { auxMap[a.id]  = a.nombre; });
 
       // Filtrar
@@ -396,7 +386,6 @@ const UI_VIAJES = (() => {
             }
           }
 
-          const condNom = condMap[v.conductor_id] || '—';
           const auxNom  = auxMap[v.auxiliar_id] || '—';
 
           return `<tr class="viaje-row">
@@ -409,7 +398,7 @@ const UI_VIAJES = (() => {
                 <span>👷</span> <span>${UI.escapeHtml(auxNom)}</span>
               </div>
               <div style="font-size:.78rem;color:var(--gray-500);margin-top:2px">
-                🧑‍✈️ Cond: ${UI.escapeHtml(condNom)}${v.zona_id ? ` · <strong style="color:var(--brand)">📍 ${UI.escapeHtml(v.zona_id)}</strong>` : ''}
+                ${v.zona_id ? `<strong style="color:var(--brand)">📍 ${UI.escapeHtml(v.zona_id)}</strong>` : ''}
               </div>
             </td>
             <td>
@@ -437,12 +426,10 @@ const UI_VIAJES = (() => {
   async function renderRetornos() {
     UI.setLoading(true);
     try {
-      const [abiertos, conductores, auxiliares] = await Promise.all([
+      const [abiertos, auxiliares] = await Promise.all([
         DB_VIAJES.getViajesAbiertos(),
-        DB_VIAJES.getConductores(),
         DB.getAuxiliares(),
       ]);
-      const condMap = {}; conductores.forEach(c => { condMap[c.id] = c.nombre; });
       const auxMap  = {}; auxiliares.forEach(a => { auxMap[a.id]  = a.nombre; });
 
       const listEl = document.getElementById('retornos-list');
@@ -479,41 +466,11 @@ const UI_VIAJES = (() => {
             <span>🔒</span> <span><strong>Conteo a ciegas:</strong> Cantidades ocultas para verificación en descarga</span>
           </div>
           <div class="retorno-meta text-sm">
-            👷 <strong style="color:var(--gray-900)">${auxMap[v.auxiliar_id]||'—'}</strong> (Responsable) · <span class="text-muted">🧑‍✈️ ${condMap[v.conductor_id]||'—'}</span>
+            👷 <strong style="color:var(--gray-900)">${auxMap[v.auxiliar_id]||'—'}</strong> (Responsable)
           </div>
         </div>`;
       }).join('');
     } catch (err) { UI.toast('Error al cargar retornos: ' + err.message, 'error'); }
-    UI.setLoading(false);
-  }
-
-  // ─── Conductores ────────────────────────────────────────────────────────────
-  async function renderConductores() {
-    UI.setLoading(true);
-    try {
-      const conductores = await DB_VIAJES.getConductores();
-      const listEl = document.getElementById('conductores-list');
-      if (conductores.length === 0) {
-        listEl.innerHTML = '<p class="text-muted">No hay conductores registrados</p>';
-        return;
-      }
-      listEl.innerHTML = conductores.map(c => {
-        const safeName = UI.escapeHtml(c.nombre).replace(/'/g, "\\'");
-        return `<div class="persona-card ${!c.activo ? 'inactive' : ''}"
-          onclick="APP.verHistorialConductor('${c.id}','${safeName}')" style="cursor:pointer">
-          <div class="persona-info">
-            <div class="persona-nombre">${UI.escapeHtml(c.nombre)}</div>
-            <div class="persona-cedula">CC: ${UI.escapeHtml(c.cedula)}</div>
-          </div>
-          <div class="persona-actions">
-            <span class="badge ${c.activo ? 'badge-green' : 'badge-gray'}">${c.activo ? 'Activo' : 'Inactivo'}</span>
-            ${c.activo
-              ? `<button class="btn btn-sm btn-danger" onclick="event.stopPropagation();APP.toggleConductor('${c.id}',false)">Desactivar</button>`
-              : `<button class="btn btn-sm btn-primary" onclick="event.stopPropagation();APP.toggleConductor('${c.id}',true)">Activar</button>`}
-          </div>
-        </div>`;
-      }).join('');
-    } catch (err) { UI.toast('Error al cargar conductores: ' + err.message, 'error'); }
     UI.setLoading(false);
   }
 
@@ -546,6 +503,6 @@ const UI_VIAJES = (() => {
 
   return {
     renderDashboard, renderViajes, renderRetornos,
-    renderConductores, renderConfiguracion,
+    renderConfiguracion,
   };
 })();
