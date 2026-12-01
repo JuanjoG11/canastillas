@@ -98,6 +98,9 @@
         <button class="nav-item" data-nav="zonas">
           <span class="nav-icon">📍</span> Stock por Zona
         </button>
+        <button class="nav-item" data-nav="arrume">
+          <span class="nav-icon">🧺</span> Conteo Arrume
+        </button>
         <button class="nav-item" data-nav="carga-excel" id="btn-nav-carga">
           <span class="nav-icon">📂</span> Cargar Excel
         </button>
@@ -439,6 +442,67 @@
         <div id="clientes-kardex-list"></div>
       </section>
 
+      <!-- ─────────────── CONTEO ARRUME ─────────────── -->
+      <section id="section-arrume" class="section">
+
+        <div class="section-header">
+          <h2 class="section-title"><span class="section-icon">🧺</span>Conteo Arrume</h2>
+          <button class="btn btn-primary btn-sm" id="btn-guardar-arrume">
+            💾 Guardar conteo
+          </button>
+        </div>
+
+        <p class="text-muted" style="font-size:.9rem;margin-bottom:1rem;line-height:1.6">
+          Ingresa las cantidades contadas <strong>físicamente en el cuarto</strong> antes de salir a ruta.
+          Se compara contra el stock que facturación cargó la noche anterior.
+        </p>
+
+        <!-- Resumen KPIs -->
+        <div id="arrume-resumen" style="margin-bottom:1.125rem"></div>
+
+        <!-- Barra de progreso -->
+        <div style="margin-bottom:1.125rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.375rem">
+            <span style="font-size:.8rem;font-weight:700;color:var(--gray-600)">Progreso del conteo</span>
+            <span id="arrume-progress-label" style="font-size:.8rem;color:var(--gray-500)">0 / 0 zonas contadas</span>
+          </div>
+          <div style="background:var(--gray-200);border-radius:var(--radius-full);height:8px;overflow:hidden">
+            <div id="arrume-progress-bar" style="height:100%;background:var(--success);border-radius:var(--radius-full);width:0%;transition:width .3s ease"></div>
+          </div>
+        </div>
+
+        <!-- Tabla conteo -->
+        <div id="arrume-body">
+          <div class="table-wrapper">
+            <table class="data-table arrume-table">
+              <thead>
+                <tr>
+                  <th style="min-width:120px">Zona</th>
+                  <th class="th-num" style="min-width:80px">Fact.<br>Grandes</th>
+                  <th class="th-num" style="min-width:80px">Fact.<br>Pequeñas</th>
+                  <th class="th-num" style="min-width:120px">Físico<br>Grandes</th>
+                  <th class="th-num" style="min-width:120px">Físico<br>Pequeñas</th>
+                  <th class="th-num" style="min-width:80px">Dif.<br>Grandes</th>
+                  <th class="th-num" style="min-width:80px">Dif.<br>Pequeñas</th>
+                  <th style="min-width:100px;text-align:center">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="arrume-tbody">
+                <tr><td colspan="8" class="text-center text-muted" style="padding:2.5rem">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Botón guardar al final de la tabla -->
+          <div style="margin-top:1.25rem;display:flex;gap:.75rem;flex-wrap:wrap">
+            <button class="btn btn-primary btn-block btn-lg" id="btn-guardar-arrume-bottom">
+              💾 Guardar todo el conteo
+            </button>
+          </div>
+        </div>
+
+      </section>
+
       <!-- ─────────────── CONFIGURACIÓN ─────────────── -->
       <section id="section-configuracion" class="section">
         <div class="section-header">
@@ -538,6 +602,7 @@
 
 <!-- Scripts -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="js/db-arrume.js?v=5"></script>
 <script src="js/auth.js?v=5"></script>
 <script src="js/db.js?v=5"></script>
 <script src="js/db-viajes.js?v=5"></script>
@@ -549,6 +614,7 @@
 <script src="js/ui-viajes.js?v=5"></script>
 <script src="js/ui-clientes.js?v=5"></script>
 <script src="js/ui-zonas.js?v=5"></script>
+<script src="js/ui-arrume.js?v=5"></script>
 <script src="js/app.js?v=5"></script>
 
 </body>

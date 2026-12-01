@@ -88,6 +88,10 @@ const APP = (() => {
     document.getElementById('form-inventario-inicial')?.addEventListener('submit', handleInventarioSubmit);
     document.getElementById('btn-reset-viajes')?.addEventListener('click', handleResetViajes);
 
+    // Conteo arrume
+    document.getElementById('btn-guardar-arrume')?.addEventListener('click', () => UI_ARRUME.guardarTodoElConteo());
+    document.getElementById('btn-guardar-arrume-bottom')?.addEventListener('click', () => UI_ARRUME.guardarTodoElConteo());
+
     // Drawer
     document.getElementById('drawer-close')?.addEventListener('click', closeDrawer);
     document.getElementById('drawer-overlay')?.addEventListener('click', e => {
@@ -175,6 +179,10 @@ const APP = (() => {
 
         case 'zonas':
           await UI_ZONAS.renderDashboardZonas();
+          break;
+
+        case 'arrume':
+          await UI_ARRUME.renderConteoArrume();
           break;
 
         case 'carga-excel':

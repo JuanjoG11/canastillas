@@ -1129,3 +1129,154 @@ hr.divider { border: none; border-top: 2px solid var(--border); margin: 1.25rem 
 }
 .zona-stock-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; color: var(--gray-500); }
 .zona-stock-val   { font-size: 1.5rem; font-weight: 900; line-height: 1; }
+
+/* ---------------------------------------------------------------------------
+   Módulo: Conteo Arrume
+   --------------------------------------------------------------------------- */
+
+/* -- Tabla principal --------------------------------------------------------- */
+.arrume-table th {
+  font-size: .7rem;
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: bottom;
+}
+.arrume-table td {
+  vertical-align: middle;
+  padding: .5rem .625rem;
+}
+.arrume-row-done {
+  background: #F0FDF4;
+}
+.arrume-row-done:hover {
+  background: #DCFCE7 !important;
+}
+
+/* -- Spinbox dentro de la tabla ---------------------------------------------- */
+.arrume-spinbox {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  justify-content: center;
+}
+.arr-spin-btn {
+  width: 28px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  background: var(--gray-100);
+  border-radius: var(--radius-xs);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--gray-700);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--transition);
+}
+.arr-spin-btn:hover  { background: var(--gray-200); }
+.arr-spin-btn:active { background: var(--border-strong); }
+.arr-input {
+  width: 64px;
+  height: 36px;
+  border: 2px solid var(--brand);
+  border-radius: var(--radius-xs);
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--gray-900);
+  background: white;
+  padding: 0 .25rem;
+  -moz-appearance: textfield;
+}
+.arr-input::-webkit-inner-spin-button,
+.arr-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.arr-input:focus {
+  outline: none;
+  border-color: var(--brand-mid);
+  box-shadow: 0 0 0 3px var(--brand-glow);
+}
+.arr-input::placeholder { color: var(--gray-300); font-weight: 400; }
+
+/* -- Diferencias en celda ---------------------------------------------------- */
+.arr-dif-ok  { color: var(--success); font-weight: 800; font-size: .9rem; }
+.arr-dif-neg { color: var(--danger);  font-weight: 800; font-size: .9rem; }
+.arr-dif-pos { color: var(--warning); font-weight: 800; font-size: .9rem; }
+
+/* -- Badges de estado -------------------------------------------------------- */
+.arrume-badge-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  background: var(--success-light);
+  color: var(--success);
+  font-size: .75rem;
+  font-weight: 800;
+  padding: .25rem .625rem;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+.arrume-badge-pend {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  background: var(--warning-light);
+  color: var(--warning);
+  font-size: .75rem;
+  font-weight: 700;
+  padding: .25rem .625rem;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+/* -- KPIs resumen ------------------------------------------------------------ */
+.arrume-resumen-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+@media (min-width: 640px) {
+  .arrume-resumen-grid { grid-template-columns: repeat(6, 1fr); }
+}
+.arrume-kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--akc, var(--brand));
+  border-radius: var(--radius-sm);
+  padding: .75rem .625rem;
+  text-align: center;
+  box-shadow: var(--shadow-xs);
+}
+.arrume-kpi-dif {
+  border-top-width: 4px;
+}
+.arrume-kpi-label {
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--gray-500);
+  line-height: 1.4;
+  margin-bottom: .375rem;
+}
+.arrume-kpi-label small {
+  display: block;
+  font-size: .68rem;
+  font-weight: 600;
+  color: var(--gray-400);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.arrume-kpi-val {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--gray-900);
+  line-height: 1;
+}
+
+/* -- Columna de facturación (solo lectura) ----------------------------------- */
+.arr-fact {
+  background: var(--gray-50);
+}
