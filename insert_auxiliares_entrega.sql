@@ -66,23 +66,15 @@ ON CONFLICT (cedula) DO UPDATE SET nombre = EXCLUDED.nombre, activo = true;
 -- Si la tabla despachos ya existe, actualizar las columnas:
 
 ALTER TABLE despachos
-  DROP COLUMN IF EXISTS aux_entrega_1_id,
-  DROP COLUMN IF EXISTS aux_entrega_2_id;
-
-ALTER TABLE despachos
-  ADD COLUMN aux_entrega_1_id TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL,
-  ADD COLUMN aux_entrega_2_id TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS aux_entrega_1_id TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS aux_entrega_2_id TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL;
 
 -- Igual para cuadres
 ALTER TABLE cuadres
-  DROP COLUMN IF EXISTS firma_aux_entrega_1,
-  DROP COLUMN IF EXISTS firma_aux_entrega_2;
-
-ALTER TABLE cuadres
-  ADD COLUMN aux_entrega_1_id  TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL,
-  ADD COLUMN aux_entrega_2_id  TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL,
-  ADD COLUMN firma_aux_entrega_1 TEXT,
-  ADD COLUMN firma_aux_entrega_2 TEXT;
+  ADD COLUMN IF NOT EXISTS aux_entrega_1_id  TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS aux_entrega_2_id  TEXT REFERENCES auxiliares_entrega(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS firma_aux_entrega_1 TEXT,
+  ADD COLUMN IF NOT EXISTS firma_aux_entrega_2 TEXT;
 
 -- Igual para faltantes
 ALTER TABLE faltantes

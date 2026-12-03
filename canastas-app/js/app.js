@@ -59,19 +59,18 @@ const APP = (() => {
     document.getElementById('login-form').addEventListener('submit', async e => {
       e.preventDefault();
       const cedula = document.getElementById('login-cedula')?.value.trim();
-      const pin    = document.getElementById('login-pin')?.value.trim();
       const errEl  = document.getElementById('login-error');
       errEl.classList.add('hidden');
       errEl.textContent = '';
 
       UI.setLoading(true);
       try {
-        await AUTH.login(cedula, pin);
+        await AUTH.login(cedula);
         await _mostrarApp();
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
-        document.getElementById('login-pin')?.select();
+        document.getElementById('login-cedula')?.select();
       } finally {
         UI.setLoading(false);
       }
@@ -336,103 +335,218 @@ const APP = (() => {
     }
   }
 
+  function _normHeader(val) {
+    return String(val ?? '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function _detectarHojaYFormato(wb) {
+    // 1. Intentar detectar formato consolidado (Etiquetas de fila / Zona + Cubeta Grande / Pequeña / Cantidad)
+    //    o formato detallado (BATCH + CAJA_REAL) en cualquiera de las hojas.
+    const hojasOrdenadas = [
+      ...wb.SheetNames.filter(n => n.toUpperCase().includes('INFORMACION')),
+      ...wb.SheetNames.filter(n => !n.toUpperCase().includes('INFORMACION')),
+    ];
+
+    for (const nombre of hojasOrdenadas) {
+      const ws = wb.Sheets[nombre];
+      const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      if (!matrix.length) continue;
+
+      const maxScan = Math.min(matrix.length, 20);
+      for (let r = 0; r < maxScan; r++) {
+        const headers = matrix[r].map(_normHeader);
+
+        // Formato detallado: BATCH + CAJA_REAL
+        const idxBatch = headers.indexOf('batch');
+        const idxCaja  = headers.indexOf('caja_real');
+        if (idxBatch !== -1 && idxCaja !== -1) {
+          return { tipo: 'detallado', hojaNombre: nombre, headerRow: r, headers, matrix };
+        }
+
+        // Formato consolidado: columna de zona + al menos una columna de cubeta/cantidad
+        const idxZona = headers.findIndex(h =>
+          h === 'etiquetas de fila' || h === 'etiqueta de fila' ||
+          h === 'zona' || h === 'zonas' || h === 'batch' || h === 'ruta'
+        );
+        const idxGrande  = headers.findIndex(h => h.includes('grande'));
+        const idxMediana = headers.findIndex(h => h.includes('mediana'));
+        const idxPequena = headers.findIndex(h => h.includes('pequena'));
+        const idxCant    = headers.findIndex(h => h === 'cantidad' || h === 'total' || h === 'cubetas' || h === 'canastillas');
+
+        if (idxZona !== -1 && (idxGrande !== -1 || idxMediana !== -1 || idxPequena !== -1 || idxCant !== -1)) {
+          return {
+            tipo: 'consolidado',
+            hojaNombre: nombre,
+            headerRow: r,
+            matrix,
+            cols: { idxZona, idxGrande, idxMediana, idxPequena, idxCant },
+          };
+        }
+      }
+    }
+    return null;
+  }
+
   async function _procesarExcelProgramacion(archivo) {
     UI.setLoading(true);
     try {
       const buffer = await archivo.arrayBuffer();
       const wb     = XLSX.read(buffer, { type: 'array' });
 
-      // Buscar la hoja INFORMACION
-      const hojaNombre = wb.SheetNames.find(n => n.toUpperCase().includes('INFORMACION')) || wb.SheetNames[0];
-      const ws   = wb.Sheets[hojaNombre];
-      const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-
-      if (!rows.length) {
-        UI.toast('El archivo está vacío', 'error');
+      const detectado = _detectarHojaYFormato(wb);
+      if (!detectado) {
+        UI.toast('No se encontraron columnas válidas. Usa el Excel por zona (Etiquetas de fila, Cubeta Grande/Pequeña) o la hoja INFORMACION.', 'error');
         UI.setLoading(false);
         return;
       }
 
-      // Verificar columnas
-      const primera = rows[0];
-      const cols    = Object.keys(primera).map(c => c.trim().toUpperCase());
-      const necesarias = ['BATCH', 'CAJA_REAL'];
-      const faltanCols = necesarias.filter(c => !cols.some(col => col === c));
-      if (faltanCols.length) {
-        // Intentar con minúsculas
-        const colsOrig = Object.keys(primera);
-        const mapCols  = {};
-        colsOrig.forEach(c => { mapCols[c.toUpperCase()] = c; });
-        const faltanReal = necesarias.filter(c => !mapCols[c]);
-        if (faltanReal.length) {
-          UI.toast(`Columnas no encontradas: ${faltanReal.join(', ')}. Verifica que sea la hoja INFORMACION.`, 'error');
-          UI.setLoading(false);
-          return;
-        }
-      }
-
-      // Normalizar keys a mayúsculas
-      const normalize = row => {
-        const out = {};
-        Object.keys(row).forEach(k => { out[k.trim().toUpperCase()] = row[k]; });
-        return out;
-      };
-      const filas = rows.map(normalize);
-
-      // Agrupar por zona (batch)
-      const porZona = {};
-      const errores = [];
-      filas.forEach((f, i) => {
-        const zona     = String(f['BATCH'] || '').trim();
-        const cajaReal = String(f['CAJA_REAL'] || '').trim();
-        if (!zona)     { errores.push(`Fila ${i + 2}: sin zona (batch)`); return; }
-        if (!cajaReal) { errores.push(`Fila ${i + 2}: sin CAJA_REAL`);    return; }
-        if (!porZona[zona]) porZona[zona] = { cajas: [], filas: [] };
-        if (porZona[zona].cajas.includes(cajaReal)) {
-          errores.push(`Fila ${i + 2}: CAJA_REAL duplicada ${cajaReal}`);
-          return;
-        }
-        porZona[zona].cajas.push(cajaReal);
-        porZona[zona].filas.push(f);
-      });
-
-      const zonas    = await DB.getZonas();
-      const tipoMap  = {};
+      const { tipo, hojaNombre, headerRow, matrix } = detectado;
+      const zonas   = await DB.getZonas();
+      const tipoMap = {};
       zonas.forEach(z => { tipoMap[z.codigo] = z.tipo_id; });
 
-      const resumen = Object.entries(porZona).map(([zona, data]) => ({
-        zona,
-        cantidad:  data.cajas.length,
-        tipo_id:   tipoMap[zona] || null,
-        sinTipo:   !tipoMap[zona],
-      }));
+      const porZona = {};
+      const errores = [];
+      let resumen   = [];
+      let totalFilasLeidas = 0;
 
-      const sinTipo = resumen.filter(r => r.sinTipo);
+      if (tipo === 'consolidado') {
+        const { idxZona, idxGrande, idxMediana, idxPequena, idxCant } = detectado.cols;
+
+        for (let r = headerRow + 1; r < matrix.length; r++) {
+          const row = matrix[r];
+          if (!row || !row.length) continue;
+
+          const zonaRaw = String(row[idxZona] ?? '').trim();
+          if (!zonaRaw) continue;
+
+          const zonaNorm = _normHeader(zonaRaw);
+          if (zonaNorm.startsWith('total') || zonaNorm.startsWith('suma') || zonaNorm === '(en blanco)') {
+            continue; // Ignorar fila de Total general
+          }
+
+          totalFilasLeidas++;
+          const qGrande  = idxGrande  !== -1 ? (parseInt(row[idxGrande],  10) || 0) : 0;
+          const qMediana = idxMediana !== -1 ? (parseInt(row[idxMediana], 10) || 0) : 0;
+          const qPequena = idxPequena !== -1 ? (parseInt(row[idxPequena], 10) || 0) : 0;
+          const qCant    = idxCant    !== -1 ? (parseInt(row[idxCant],    10) || 0) : 0;
+
+          let tipoId = tipoMap[zonaRaw] || null;
+          let cantidad = 0;
+
+          if (idxGrande !== -1 || idxMediana !== -1 || idxPequena !== -1) {
+            cantidad = qGrande + qMediana + qPequena;
+            if (qGrande > 0 && qMediana === 0 && qPequena === 0) tipoId = 'grande';
+            else if (qPequena > 0 && qGrande === 0 && qMediana === 0) tipoId = 'pequena';
+            else if (qMediana > 0 && qGrande === 0 && qPequena === 0) tipoId = 'mediana';
+            else if (cantidad > 0 && !tipoId) {
+              // Si mezcla tipos en la misma fila, usar el predominante
+              if (qPequena >= qGrande && qPequena >= qMediana) tipoId = 'pequena';
+              else if (qGrande >= qMediana) tipoId = 'grande';
+              else tipoId = 'mediana';
+            }
+          } else {
+            cantidad = qCant;
+          }
+
+          if (cantidad <= 0) continue;
+
+          if (porZona[zonaRaw]) {
+            porZona[zonaRaw].cantidad += cantidad;
+          } else {
+            porZona[zonaRaw] = { cantidad, tipo_id: tipoId, filas: [] };
+          }
+        }
+
+        resumen = Object.entries(porZona).map(([zona, data]) => ({
+          zona,
+          cantidad: data.cantidad,
+          tipo_id:  data.tipo_id,
+          sinTipo:  !data.tipo_id,
+        }));
+      } else {
+        // Formato detallado (hoja INFORMACION con BATCH y CAJA_REAL)
+        const origHeaders = matrix[headerRow].map(h => String(h ?? '').trim().toUpperCase());
+        const dataRows = matrix.slice(headerRow + 1).filter(r => r.some(cell => String(cell ?? '').trim() !== ''));
+        totalFilasLeidas = dataRows.length;
+
+        dataRows.forEach((row, i) => {
+          const f = {};
+          origHeaders.forEach((h, idx) => { if (h) f[h] = row[idx] ?? ''; });
+
+          const zona     = String(f['BATCH'] || '').trim();
+          const cajaReal = String(f['CAJA_REAL'] || '').trim();
+          if (!zona)     { errores.push(`Fila ${headerRow + i + 2}: sin zona (batch)`); return; }
+          if (!cajaReal) { errores.push(`Fila ${headerRow + i + 2}: sin CAJA_REAL`);    return; }
+          if (!porZona[zona]) porZona[zona] = { cajas: [], filas: [] };
+          if (porZona[zona].cajas.includes(cajaReal)) {
+            errores.push(`Fila ${headerRow + i + 2}: CAJA_REAL duplicada ${cajaReal}`);
+            return;
+          }
+          porZona[zona].cajas.push(cajaReal);
+          porZona[zona].filas.push(f);
+        });
+
+        resumen = Object.entries(porZona).map(([zona, data]) => ({
+          zona,
+          cantidad: data.cajas.length,
+          tipo_id:  tipoMap[zona] || null,
+          sinTipo:  !tipoMap[zona],
+        }));
+      }
+
+      if (!resumen.length) {
+        UI.toast('No se encontraron zonas con canastillas en el archivo', 'error');
+        UI.setLoading(false);
+        return;
+      }
+
+      const sinTipo       = resumen.filter(r => r.sinTipo);
+      const totalGrandes  = resumen.filter(r => r.tipo_id === 'grande').reduce((s, r) => s + r.cantidad, 0);
+      const totalMedianas = resumen.filter(r => r.tipo_id === 'mediana').reduce((s, r) => s + r.cantidad, 0);
+      const totalPequenas = resumen.filter(r => r.tipo_id === 'pequena').reduce((s, r) => s + r.cantidad, 0);
+      const totalGeneral  = resumen.reduce((s, r) => s + r.cantidad, 0);
 
       // Mostrar preview
-      const prevEl   = document.getElementById('imp-preview');
-      const btnConf  = document.getElementById('btn-imp-confirmar');
-      const btnCanc  = document.getElementById('btn-imp-cancelar');
+      const prevEl  = document.getElementById('imp-preview');
+      const btnConf = document.getElementById('btn-imp-confirmar');
+      const btnCanc = document.getElementById('btn-imp-cancelar');
 
       if (prevEl) {
         prevEl.classList.remove('hidden');
         prevEl.innerHTML = `
           <div class="card">
-            <div class="card-title">Resumen del archivo · ${hojaNombre}</div>
+            <div class="card-title">Resumen del archivo · ${UI.escapeHtml(hojaNombre)}</div>
             <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
-              <div class="kpi-card" style="border-left-color:var(--brand);flex:1;min-width:120px">
-                <div class="kpi-label">Filas</div>
-                <div class="kpi-value">${filas.length.toLocaleString()}</div>
-              </div>
-              <div class="kpi-card" style="border-left-color:var(--success);flex:1;min-width:120px">
+              <div class="kpi-card" style="border-left-color:var(--brand);flex:1;min-width:110px">
                 <div class="kpi-label">Zonas</div>
                 <div class="kpi-value">${resumen.length}</div>
               </div>
-              <div class="kpi-card" style="border-left-color:${sinTipo.length ? 'var(--warning)' : 'var(--success)'};flex:1;min-width:120px">
+              <div class="kpi-card" style="border-left-color:var(--success);flex:1;min-width:110px">
+                <div class="kpi-label">Total canastillas</div>
+                <div class="kpi-value">${totalGeneral.toLocaleString()}</div>
+              </div>
+              ${totalGrandes ? `<div class="kpi-card" style="border-left-color:#2563eb;flex:1;min-width:110px">
+                <div class="kpi-label">Grandes</div>
+                <div class="kpi-value">${totalGrandes.toLocaleString()}</div>
+              </div>` : ''}
+              ${totalMedianas ? `<div class="kpi-card" style="border-left-color:#7c3aed;flex:1;min-width:110px">
+                <div class="kpi-label">Medianas</div>
+                <div class="kpi-value">${totalMedianas.toLocaleString()}</div>
+              </div>` : ''}
+              ${totalPequenas ? `<div class="kpi-card" style="border-left-color:#059669;flex:1;min-width:110px">
+                <div class="kpi-label">Pequeñas</div>
+                <div class="kpi-value">${totalPequenas.toLocaleString()}</div>
+              </div>` : ''}
+              ${sinTipo.length ? `<div class="kpi-card" style="border-left-color:var(--warning);flex:1;min-width:110px">
                 <div class="kpi-label">Sin tipo</div>
                 <div class="kpi-value">${sinTipo.length}</div>
-              </div>
-              ${errores.length ? `<div class="kpi-card" style="border-left-color:var(--danger);flex:1;min-width:120px">
+              </div>` : ''}
+              ${errores.length ? `<div class="kpi-card" style="border-left-color:var(--danger);flex:1;min-width:110px">
                 <div class="kpi-label">Errores</div>
                 <div class="kpi-value">${errores.length}</div>
               </div>` : ''}
@@ -465,10 +579,9 @@ const APP = (() => {
             </div>
           </div>`;
 
-        // Guardar datos procesados en el DOM para confirmar
-        prevEl.dataset.resumen  = JSON.stringify(resumen);
-        prevEl.dataset.porZona  = JSON.stringify(Object.entries(porZona).map(([z, d]) => ({
-          zona: z, filas: d.filas,
+        prevEl.dataset.resumen = JSON.stringify(resumen);
+        prevEl.dataset.porZona = JSON.stringify(Object.entries(porZona).map(([z, d]) => ({
+          zona: z, filas: d.filas || [],
         })));
       }
 
@@ -535,9 +648,9 @@ const APP = (() => {
         );
       }
 
-      // 3. Insertar detalle en lotes de 500
+      // 3. Insertar detalle en lotes de 500 (solo si viene formato detallado)
       const todasLasFilas = porZonaEntries.flatMap(([zona, data]) =>
-        data.filas.map(f => ({
+        (data.filas || []).map(f => ({
           importacion_id: importacionId,
           caja_real:      String(f['CAJA_REAL'] || ''),
           zona:           zona,
@@ -549,12 +662,15 @@ const APP = (() => {
         }))
       );
 
-      const LOTE = 500;
-      for (let i = 0; i < todasLasFilas.length; i += LOTE) {
-        await DB.api('POST', '/importacion_detalle', todasLasFilas.slice(i, i + LOTE));
+      if (todasLasFilas.length) {
+        const LOTE = 500;
+        for (let i = 0; i < todasLasFilas.length; i += LOTE) {
+          await DB.api('POST', '/importacion_detalle', todasLasFilas.slice(i, i + LOTE));
+        }
       }
 
-      UI.toast(`✓ Programación importada: ${resumen.length} zonas, ${todasLasFilas.length} canastillas`, 'success');
+      const totalCanastillas = resumen.reduce((s, r) => s + r.cantidad, 0);
+      UI.toast(`✓ Programación importada: ${resumen.length} zonas, ${totalCanastillas.toLocaleString()} canastillas`, 'success');
 
       // Limpiar formulario
       document.getElementById('imp-preview')?.classList.add('hidden');

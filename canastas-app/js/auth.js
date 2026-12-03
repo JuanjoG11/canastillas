@@ -51,10 +51,9 @@ const AUTH = (() => {
   ];
 
   // ─── Login ──────────────────────────────────────────────────────────────────
-  async function login(cedula, pin) {
+  async function login(cedula) {
     const c = (cedula || '').trim();
-    const p = (pin    || '').trim();
-    if (!c || !p) throw new Error('Ingrese su cédula y PIN');
+    if (!c) throw new Error('Ingrese su cédula');
 
     const url = `${SUPABASE_URL}/rest/v1/usuarios` +
                 `?cedula=eq.${encodeURIComponent(c)}&activo=eq.true&select=*`;
@@ -71,9 +70,6 @@ const AUTH = (() => {
       throw new Error('Cédula no encontrada o usuario inactivo');
     }
     const usuario = data[0];
-    if (usuario.pin !== p) {
-      throw new Error('PIN incorrecto');
-    }
 
     const session = {
       id:        usuario.id,

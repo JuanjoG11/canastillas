@@ -114,10 +114,12 @@ const UI_INFORMES = (() => {
   }
 
   async function _informeFaltantes(el) {
-    const [faltantes, usuarios, tipos] = await Promise.all([
-      DB_CARGUE.getFaltantes(), DB.getUsuarios(), DB.getTipos(),
+    const [faltantes, usuarios, auxEntrega, tipos] = await Promise.all([
+      DB_CARGUE.getFaltantes(), DB.getUsuarios(), DB_CARGUE.getAuxiliaresEntrega(false), DB.getTipos(),
     ]);
-    const auxMap = {}; usuarios.forEach(u => { auxMap[u.id] = u; });
+    const auxMap = {};
+    usuarios.forEach(u => { auxMap[u.id] = u; });
+    auxEntrega.forEach(a => { auxMap[a.id] = a; });
     const tipoMap = {}; tipos.forEach(t => { tipoMap[t.id] = t; });
 
     const porAux = {};
@@ -205,10 +207,12 @@ const UI_INFORMES = (() => {
 
   async function exportarFaltantes() {
     try {
-      const [faltantes, usuarios, tipos] = await Promise.all([
-        DB_CARGUE.getFaltantes(), DB.getUsuarios(), DB.getTipos(),
+      const [faltantes, usuarios, auxEntrega, tipos] = await Promise.all([
+        DB_CARGUE.getFaltantes(), DB.getUsuarios(), DB_CARGUE.getAuxiliaresEntrega(false), DB.getTipos(),
       ]);
-      const auxMap  = {}; usuarios.forEach(u => { auxMap[u.id] = u; });
+      const auxMap  = {};
+      usuarios.forEach(u => { auxMap[u.id] = u; });
+      auxEntrega.forEach(a => { auxMap[a.id] = a; });
       const tipoMap = {}; tipos.forEach(t => { tipoMap[t.id] = t; });
 
       const rows = faltantes.map(f => ({

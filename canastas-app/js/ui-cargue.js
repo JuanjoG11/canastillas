@@ -18,9 +18,12 @@ const UI_CARGUE = (() => {
     UI.setLoading(true);
     try {
       const hoy       = new Date().toISOString().split('T')[0];
-      const despachos = await DB_CARGUE.getDespachos(hoy);
-      const vehiculos = await DB.getVehiculos(true);
-      const usuarios  = await DB.getUsuarios(true);
+      const [despachos, vehiculos, usuarios, auxEntregaAll] = await Promise.all([
+        DB_CARGUE.getDespachos(hoy),
+        DB.getVehiculos(true),
+        DB.getUsuarios(true),
+        DB_CARGUE.getAuxiliaresEntrega(false),
+      ]);
 
       const puedeCrear = AUTH.tieneAlgunRol('aux_despacho','administrador','jefe_logistico');
 
@@ -45,6 +48,7 @@ const UI_CARGUE = (() => {
       } else {
         const auxMap = {};
         usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
+        auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
         const vehMap = {};
         vehiculos.forEach(v => { vehMap[v.placa] = v; });
 
@@ -72,7 +76,7 @@ const UI_CARGUE = (() => {
                   ${estadoBadge}
                   <button class="btn btn-secondary btn-sm"
                     onclick="UI_CARGUE.verDetalle('${d.id}')">Ver detalle</button>
-                  ${d.estado === 'en_ruta'
+                  ${d.estado === 'en_ruta' && AUTH.puedeVer('recibo-cuadre')
                     ? `<button class="btn btn-primary btn-sm"
                         onclick="APP.navigateTo('recibo-cuadre')">Ir a cuadre</button>`
                     : ''}
@@ -99,66 +103,47 @@ const UI_CARGUE = (() => {
   // ═══════════════════════════════════════════════════════
 
   async function abrirFormularioCargue() {
-    const hoy      = new Date().toISOString().split('T')[0];
-    const [vehiculos, usuarios, auxiliaresEntrega, zonas, tipos] = await Promise.all([
+    const [vehiculos, auxiliaresEntrega, zonasLib, tipos] = await Promise.all([
       DB.getVehiculos(true),
-      DB.getUsuarios(true),
       DB_CARGUE.getAuxiliaresEntrega(true),
-      DB_PROG.getProgramacionPorFecha(hoy),
+      DB.api('GET', '/programacion_zona?estado=eq.liberada&order=fecha_operacion.desc,zona.asc'),
       DB.getTipos(),
     ]);
 
     const tipoMap = {};
     tipos.forEach(t => { tipoMap[t.id] = t; });
 
-    const zonasLiberadas = auxiliaresEntrega; // renombramos abajo
-    const auxEntrega  = auxiliaresEntrega;
-    const auxDespacho = usuarios.filter(u => u.roles.includes('aux_despacho') || u.roles.includes('administrador'));
-    const zonasLib    = zonas.filter(z => z.estado === 'liberada');
+    const auxEntrega = auxiliaresEntrega;
 
     UI.openDrawer('Nuevo cargue', () => `
       <form id="form-cargue" novalidate>
         <div class="form-group">
-          <label>Vehículo</label>
-          <select id="c-vehiculo" class="form-control" required>
-            <option value="">Seleccionar...</option>
-            ${vehiculos.map(v => `<option value="${v.placa}">${UI.escapeHtml(v.placa)}${v.descripcion ? ' — ' + v.descripcion : ''}</option>`).join('')}
+          <label>Vehículo <span class="text-muted text-sm">(informativo, opcional)</span></label>
+          <select id="c-vehiculo" class="form-control">
+            <option value="N/A">Sin vehículo / No aplica</option>
+            ${vehiculos.map(v => `<option value="${UI.escapeHtml(v.placa)}">${UI.escapeHtml(v.placa)}${v.descripcion ? ' — ' + UI.escapeHtml(v.descripcion) : ''}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
-          <label>Auxiliar de despacho</label>
-          <select id="c-aux-despacho" class="form-control">
-            <option value="">Seleccionar...</option>
-            ${auxDespacho.map(u => `<option value="${u.id}">${UI.escapeHtml(u.nombre)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Auxiliar de entrega 1</label>
+          <label>Auxiliar que recibe las canastillas</label>
           <select id="c-aux-entrega-1" class="form-control" required>
             <option value="">Seleccionar...</option>
             ${auxEntrega.map(u => `<option value="${u.id}">${UI.escapeHtml(u.nombre)}</option>`).join('')}
           </select>
         </div>
-        <div class="form-group">
-          <label>Auxiliar de entrega 2 (opcional)</label>
-          <select id="c-aux-entrega-2" class="form-control">
-            <option value="">Ninguno</option>
-            ${auxEntrega.map(u => `<option value="${u.id}">${UI.escapeHtml(u.nombre)}</option>`).join('')}
-          </select>
-        </div>
 
         <div class="form-group">
-          <label>Zonas liberadas a cargar</label>
+          <label>Zonas a cargar</label>
           ${zonasLib.length === 0
             ? '<p class="text-muted text-sm">No hay zonas liberadas. El despachador debe verificar primero.</p>'
-            : `<div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
+            : `<div style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
                 ${zonasLib.map(z => {
                   const t = tipoMap[z.tipo_id] || {};
                   return `<label class="checkbox-label">
                     <input type="checkbox" name="zonas" value="${z.id}"
                       data-zona="${z.zona}" data-tipo="${z.tipo_id}"
                       data-cantidad="${z.cantidad_programada}" />
-                    ${UI.escapeHtml(z.zona)} — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.
+                    <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.
                   </label>`;
                 }).join('')}
               </div>`}
@@ -167,35 +152,33 @@ const UI_CARGUE = (() => {
         <div id="c-zonas-detalle"></div>
 
         <button type="submit" class="btn btn-primary btn-block" style="margin-top:1.25rem">
-          Continuar a firmas
+          Registrar cargue
         </button>
       </form>`,
     async () => {
-      const vehiculo     = document.getElementById('c-vehiculo')?.value;
-      const auxDesp      = document.getElementById('c-aux-despacho')?.value;
+      const vehiculo     = document.getElementById('c-vehiculo')?.value || 'N/A';
       const auxEnt1      = document.getElementById('c-aux-entrega-1')?.value;
-      const auxEnt2      = document.getElementById('c-aux-entrega-2')?.value;
       const zonasChecked = [...document.querySelectorAll('input[name="zonas"]:checked')];
 
-      if (!vehiculo)     { UI.toast('Selecciona el vehículo', 'error'); return; }
-      if (!auxEnt1)      { UI.toast('Selecciona al menos un auxiliar de entrega', 'error'); return; }
+      if (!auxEnt1)             { UI.toast('Selecciona el auxiliar', 'error'); return; }
       if (!zonasChecked.length) { UI.toast('Selecciona al menos una zona', 'error'); return; }
 
       await _procesarCargue({
-        vehiculo, auxDesp, auxEnt1, auxEnt2: auxEnt2 || null,
+        vehiculo,
+        auxDesp: AUTH.getCurrentUserId(),
+        auxEnt1,
         zonas: zonasChecked.map(cb => ({
           programacionId: cb.value,
           zona:           cb.dataset.zona,
           tipo_id:        cb.dataset.tipo,
           cantidad:       parseInt(cb.dataset.cantidad, 10),
         })),
-        usuarios,
         tipoMap,
       });
     });
   }
 
-  async function _procesarCargue({ vehiculo, auxDesp, auxEnt1, auxEnt2, zonas, usuarios, tipoMap }) {
+  async function _procesarCargue({ vehiculo, auxDesp, auxEnt1, zonas, tipoMap }) {
     UI.setLoading(true);
     try {
       const hoy = new Date().toISOString().split('T')[0];
@@ -203,39 +186,36 @@ const UI_CARGUE = (() => {
       // Crear despacho
       const despacho = await DB_CARGUE.crearDespacho({
         fecha_operacion:  hoy,
-        vehiculo_placa:   vehiculo,
+        vehiculo_placa:   vehiculo || 'N/A',
         aux_despacho_id:  auxDesp  || null,
         aux_entrega_1_id: auxEnt1,
-        aux_entrega_2_id: auxEnt2  || null,
+        aux_entrega_2_id: null,
       });
 
       // Crear detalle por zona
       for (const z of zonas) {
         await DB_CARGUE.agregarDetalleDespacho({
-          despacho_id:       despacho.id,
-          programacion_id:   z.programacionId,
-          zona:              z.zona,
-          tipo_id:           z.tipo_id,
-          cantidad_liberada: z.cantidad,
+          despacho_id:        despacho.id,
+          programacion_id:    z.programacionId,
+          zona:               z.zona,
+          tipo_id:            z.tipo_id,
+          cantidad_liberada:  z.cantidad,
           cantidad_reduccion: 0,
-          cantidad_bajas:    0,
+          cantidad_bajas:     0,
           cantidad_neg_leche: 0,
-          cantidad_final:    z.cantidad,
+          cantidad_final:     z.cantidad,
         });
-        // Marcar zona como cargada
         await DB_PROG.actualizarEstadoZona(z.programacionId, 'cargada');
       }
 
-      // Solicitar firmas
-      const auxMap = {};
-      usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
+      // Solicitar firma del auxiliar
+      const auxData = await DB_CARGUE.getAuxiliarEntregaById(auxEnt1);
+      const nombreAux = auxData?.nombre || 'Auxiliar';
 
       UI.setLoading(false);
       UI.closeDrawer();
 
-      await _solicitarFirmasCargue(despacho, {
-        vehiculo, auxEnt1, auxEnt2, auxMap, zonas, tipoMap,
-      });
+      await _solicitarFirmasCargue(despacho, { nombreAux, auxEnt1, zonas, tipoMap });
 
     } catch (err) {
       UI.toast('Error al crear cargue: ' + err.message, 'error');
@@ -243,39 +223,28 @@ const UI_CARGUE = (() => {
     }
   }
 
-  async function _solicitarFirmasCargue(despacho, { vehiculo, auxEnt1, auxEnt2, auxMap, zonas, tipoMap }) {
-    // Resumen de canastillas
+  async function _solicitarFirmasCargue(despacho, { nombreAux, auxEnt1, zonas, tipoMap }) {
     const totales = {};
     zonas.forEach(z => {
       totales[z.tipo_id] = (totales[z.tipo_id] || 0) + z.cantidad;
     });
 
     const zonasCodigos = zonas.map(z => z.zona).join(', ');
-    const fecha        = new Date().toLocaleDateString('es-CO');
-    const hora         = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    const fecha = new Date().toLocaleDateString('es-CO');
+    const hora  = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
-    // Firma auxiliar entrega 1
-    const nombreAux1  = auxMap[auxEnt1] || 'Auxiliar';
-    const firmaAux1   = await FIRMA.solicitarFirma(nombreAux1, 'salida', `Acta de cargue · ${vehiculo}`);
+    const firmaAux = await FIRMA.solicitarFirma(nombreAux, 'salida',
+      `Cargue · ${zonasCodigos} · ${fecha} ${hora}`);
 
-    let firmaAux2 = null;
-    if (auxEnt2) {
-      const nombreAux2 = auxMap[auxEnt2] || 'Auxiliar 2';
-      firmaAux2 = await FIRMA.solicitarFirma(nombreAux2, 'salida', `Acta de cargue · ${vehiculo}`);
-    }
-
-    // Guardar firmas
     UI.setLoading(true);
     try {
       await DB_CARGUE.actualizarDespacho(despacho.id, {
-        firma_aux_entrega_1: firmaAux1  || null,
-        firma_aux_entrega_2: firmaAux2  || null,
+        firma_aux_entrega_1: firmaAux || null,
       });
-
       UI.toast('Cargue registrado correctamente', 'success');
       await render();
     } catch (err) {
-      UI.toast('Error al guardar firmas: ' + err.message, 'error');
+      UI.toast('Error al guardar firma: ' + err.message, 'error');
     }
     UI.setLoading(false);
   }
@@ -287,15 +256,17 @@ const UI_CARGUE = (() => {
   async function verDetalle(despachoId) {
     UI.setLoading(true);
     try {
-      const [despacho, detalle, usuarios, tipos] = await Promise.all([
+      const [despacho, detalle, usuarios, auxEntregaAll, tipos] = await Promise.all([
         DB_CARGUE.getDespachoById(despachoId),
         DB_CARGUE.getDespachoDetalle(despachoId),
         DB.getUsuarios(),
+        DB_CARGUE.getAuxiliaresEntrega(false),
         DB.getTipos(),
       ]);
 
       const auxMap  = {};
       usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
+      auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
       const tipoMap = {};
       tipos.forEach(t => { tipoMap[t.id] = t; });
 

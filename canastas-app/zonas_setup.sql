@@ -1,49 +1,66 @@
--- ═══════════════════════════════════════════════════════════════════════════
--- MÓDULO ZONAS — Control de Canastas · Alpina
--- Ejecutar en Supabase → SQL Editor
--- ═══════════════════════════════════════════════════════════════════════════
+-- ═════════════════════════════════════════════════════════════════════════
+-- Zonas con tipo de canastilla
+-- Códigos = BATCH del WMS (tal como vienen en el archivo de cubetas)
+-- 7000-7002 · 7008-7010  → grande  (Alpina)
+-- 7004-7007              → pequena (TYM)
+-- 9450-9451 · 9550 · 9560 · 9600 → grande
+-- 9453-9461 · 9552-9559 · 9601-9606 → pequena (TAT)
+-- Ejecutar después de fase1_schema_completo.sql
+-- ═════════════════════════════════════════════════════════════════════════
 
--- ─── 1. Tabla de zonas (catálogo permanente) ──────────────────────────────
--- Cada batch del Excel es una zona. Se crean automáticamente al subir el Excel.
-CREATE TABLE IF NOT EXISTS zonas (
-  id            TEXT PRIMARY KEY,          -- el número de batch, ej: "9556"
-  nombre        TEXT,                       -- nombre descriptivo opcional
-  activa        BOOLEAN DEFAULT TRUE,
-  created_at    TIMESTAMPTZ DEFAULT NOW()
-);
+INSERT INTO zonas (codigo, tipo_id) VALUES
 
--- ─── 2. Stock diario por zona ─────────────────────────────────────────────
--- Cada carga diaria inserta filas aquí. Se reemplaza el día actual.
-CREATE TABLE IF NOT EXISTS stock_diario (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  fecha         DATE NOT NULL DEFAULT CURRENT_DATE,
-  zona_id       TEXT NOT NULL REFERENCES zonas(id),
-  grandes       INT NOT NULL DEFAULT 0,
-  medianas      INT NOT NULL DEFAULT 0,   -- reservado para futuro
-  pequenas      INT NOT NULL DEFAULT 0,
-  cargado_por   TEXT,
-  created_at    TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE (fecha, zona_id)               -- un registro por zona por día
-);
+  -- ── 70xx ────────────────────────────────────────────────────────────────
+  ('7000',  'grande'),
+  ('701',   'grande'),
+  ('7001',  'grande'),
+  ('7002',  'grande'),
+  ('7004',  'pequena'),
+  ('7005',  'pequena'),
+  ('7006',  'pequena'),
+  ('7007',  'pequena'),
+  ('7008',  'grande'),
+  ('7009',  'grande'),
+  ('7010',  'grande'),
 
--- ─── 3. Campo zona_id en viajes ───────────────────────────────────────────
--- Agrega la columna zona_id a la tabla viajes (si no existe)
-ALTER TABLE viajes ADD COLUMN IF NOT EXISTS zona_id TEXT REFERENCES zonas(id);
+  -- ── 94xx (Risaralda) ────────────────────────────────────────────────────
+  ('9450',  'grande'),
+  ('9451',  'grande'),
+  ('9453',  'pequena'),
+  ('9454',  'pequena'),
+  ('9455',  'pequena'),
+  ('9456',  'pequena'),
+  ('9457',  'pequena'),
+  ('9458',  'pequena'),
+  ('9459',  'pequena'),
+  ('9460',  'pequena'),
+  ('9461',  'pequena'),
 
--- ─── 4. RLS — permitir todas las operaciones al rol anon ─────────────────
-ALTER TABLE zonas       ENABLE ROW LEVEL SECURITY;
-ALTER TABLE stock_diario ENABLE ROW LEVEL SECURITY;
+  -- ── 95xx (Caldas) ───────────────────────────────────────────────────────
+  ('9550',  'grande'),
+  ('9560',  'grande'),
+  ('9552',  'pequena'),
+  ('9553',  'pequena'),
+  ('9554',  'pequena'),
+  ('9555',  'pequena'),
+  ('9556',  'pequena'),
+  ('9557',  'pequena'),
+  ('9558',  'pequena'),
+  ('9559',  'pequena'),
 
-DROP POLICY IF EXISTS "zonas_all"        ON zonas;
-DROP POLICY IF EXISTS "stock_diario_all" ON stock_diario;
+  -- ── 96xx (Quindío) ─────────────────────────────────────────────────────
+  ('9600',  'grande'),
+  ('9601',  'pequena'),
+  ('9602',  'pequena'),
+  ('9603',  'pequena'),
+  ('9604',  'pequena'),
+  ('9605',  'pequena'),
+  ('9606',  'pequena')
 
-CREATE POLICY "zonas_all"
-  ON zonas FOR ALL TO anon USING (TRUE) WITH CHECK (TRUE);
+ON CONFLICT (codigo) DO UPDATE SET tipo_id = EXCLUDED.tipo_id;
 
-CREATE POLICY "stock_diario_all"
-  ON stock_diario FOR ALL TO anon USING (TRUE) WITH CHECK (TRUE);
-
--- ─── 5. Índices útiles ────────────────────────────────────────────────────
-CREATE INDEX IF NOT EXISTS idx_stock_diario_fecha   ON stock_diario (fecha DESC);
-CREATE INDEX IF NOT EXISTS idx_stock_diario_zona    ON stock_diario (zona_id);
-CREATE INDEX IF NOT EXISTS idx_viajes_zona          ON viajes (zona_id);
+-- Si existían zonas con prefijo (E7001, M9450, P7004...) se desactivan
+-- para que no ensucien los listados:
+UPDATE zonas SET activa = false
+WHERE codigo ~ '^[EMP][0-9]'
+  AND activa = true;

@@ -15,14 +15,16 @@ const UI_FALTANTES = (() => {
 
     UI.setLoading(true);
     try {
-      const [faltantes, usuarios, tipos] = await Promise.all([
+      const [faltantes, usuarios, auxEntrega, tipos] = await Promise.all([
         DB_CARGUE.getFaltantes(),
         DB.getUsuarios(),
+        DB_CARGUE.getAuxiliaresEntrega(false),
         DB.getTipos(),
       ]);
 
       const auxMap  = {};
       usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
+      auxEntrega.forEach(a => { auxMap[a.id] = a.nombre; });
       const tipoMap = {};
       tipos.forEach(t => { tipoMap[t.id] = t; });
 
@@ -174,14 +176,16 @@ const UI_FALTANTES = (() => {
 
     UI.setLoading(true);
     try {
-      const [faltantes, usuarios, tipos] = await Promise.all([
+      const [faltantes, usuarios, auxEntrega, tipos] = await Promise.all([
         DB_CARGUE.getFaltantes('aprobado'),
         DB.getUsuarios(),
+        DB_CARGUE.getAuxiliaresEntrega(false),
         DB.getTipos(),
       ]);
 
       const auxMap  = {};
       usuarios.forEach(u => { auxMap[u.id] = u; });
+      auxEntrega.forEach(a => { auxMap[a.id] = a; });
       const tipoMap = {};
       tipos.forEach(t => { tipoMap[t.id] = t; });
 
@@ -283,12 +287,15 @@ const UI_FALTANTES = (() => {
 
   async function exportarNomina() {
     try {
-      const [faltantes, usuarios, tipos] = await Promise.all([
+      const [faltantes, usuarios, auxEntrega, tipos] = await Promise.all([
         DB_CARGUE.getFaltantes('aprobado'),
         DB.getUsuarios(),
+        DB_CARGUE.getAuxiliaresEntrega(false),
         DB.getTipos(),
       ]);
-      const auxMap  = {}; usuarios.forEach(u => { auxMap[u.id] = u; });
+      const auxMap  = {};
+      usuarios.forEach(u => { auxMap[u.id] = u; });
+      auxEntrega.forEach(a => { auxMap[a.id] = a; });
       const tipoMap = {}; tipos.forEach(t => { tipoMap[t.id] = t; });
 
       const rows = faltantes.map(f => ({

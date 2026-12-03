@@ -65,7 +65,7 @@ const UI_TABLERO = (() => {
       }
 
       // Selector de fecha
-      _fecha = _fecha || fechas[0];
+      if (!_fecha || !fechas.includes(_fecha)) _fecha = fechas[0];
 
       const fechaSelector = `
         <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1.25rem">
@@ -109,10 +109,12 @@ const UI_TABLERO = (() => {
         return;
       }
 
-      // Cargar verificaciones
+      // Cargar verificaciones (ordenadas desc: conservar la más reciente por zona)
       const verifs = await DB_PROG.getVerificacionesPorFecha(_fecha);
       _verificaciones = {};
-      verifs.forEach(v => { _verificaciones[v.programacion_id] = v; });
+      verifs.forEach(v => {
+        if (!_verificaciones[v.programacion_id]) _verificaciones[v.programacion_id] = v;
+      });
 
       // Resumen de estados
       const conteos = { programada: 0, con_novedad: 0, liberada: 0, cargada: 0 };
@@ -156,8 +158,9 @@ const UI_TABLERO = (() => {
         // Conteo verificado
         let conteoHtml = '<span class="text-muted">—</span>';
         if (v) {
-          const contado = tipo.id === 'grande'  ? v.conteo_grandes
-                        : tipo.id === 'mediana' ? v.conteo_medianas
+          const tId = z.tipo_id || tipo.id;
+          const contado = tId === 'grande'  ? v.conteo_grandes
+                        : tId === 'mediana' ? v.conteo_medianas
                         : v.conteo_pequenas;
           const dif = contado - z.cantidad_programada;
           const difHtml = dif === 0
@@ -224,8 +227,9 @@ const UI_TABLERO = (() => {
     UI.openDrawer(
       `Verificar zona ${prog.zona}`,
       () => {
+        const tId = prog.tipo_id || tipo.id;
         const contadoPrev = verif
-          ? (tipo.id === 'grande' ? verif.conteo_grandes : tipo.id === 'mediana' ? verif.conteo_medianas : verif.conteo_pequenas)
+          ? (tId === 'grande' ? verif.conteo_grandes : tId === 'mediana' ? verif.conteo_medianas : verif.conteo_pequenas)
           : '';
 
         return `
@@ -376,16 +380,16 @@ const UI_TABLERO = (() => {
       return;
     }
 
-    const tipo = _tipos[prog.tipo_id] || {};
+    const tId = prog.tipo_id || (_tipos[prog.tipo_id] && _tipos[prog.tipo_id].id) || 'pequena';
 
     UI.setLoading(true);
     try {
       // Guardar verificación
       await DB_PROG.guardarVerificacion({
         programacion_id:     prog.id,
-        conteo_grandes:      tipo.id === 'grande'  ? conteo : 0,
-        conteo_medianas:     tipo.id === 'mediana' ? conteo : 0,
-        conteo_pequenas:     tipo.id === 'pequena' ? conteo : 0,
+        conteo_grandes:      tId === 'grande'  ? conteo : 0,
+        conteo_medianas:     tId === 'mediana' ? conteo : 0,
+        conteo_pequenas:     tId === 'pequena' ? conteo : 0,
         tiene_novedad:       conNovedad && (checkNov?.checked || false),
         tipo_novedad:        tipoNov || null,
         descripcion_novedad: descNov || null,

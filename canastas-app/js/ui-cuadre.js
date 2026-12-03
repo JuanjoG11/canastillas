@@ -16,34 +16,44 @@ const UI_CUADRE = (() => {
     UI.setLoading(true);
     try {
       const hoy       = new Date().toISOString().split('T')[0];
-      const despachos = await DB_CARGUE.getDespachos(hoy);
+      const [despachos, usuarios, auxEntregaAll] = await Promise.all([
+        DB_CARGUE.getDespachos(hoy),
+        DB.getUsuarios(),
+        DB_CARGUE.getAuxiliaresEntrega(false),
+      ]);
       const enRuta    = despachos.filter(d => d.estado === 'en_ruta');
       const cerrados  = despachos.filter(d => d.estado !== 'en_ruta');
-      const usuarios  = await DB.getUsuarios();
       const auxMap    = {};
       usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
+      auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
 
       let html = '';
 
       if (enRuta.length) {
         html += `<h3 style="margin-bottom:.75rem;font-size:1rem;color:var(--gray-700)">En ruta — pendientes de cuadre</h3>`;
-        html += enRuta.map(d => `
+        html += enRuta.map(d => {
+          const nombreAux = auxMap[d.aux_entrega_1_id] || 'Sin auxiliar';
+          const placaInfo = (d.vehiculo_placa && d.vehiculo_placa !== 'N/A') ? ` · ${d.vehiculo_placa}` : '';
+          return `
           <div class="card" style="margin-bottom:.875rem;border-left:4px solid var(--warning)">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
               <div>
-                <div style="font-size:1.1rem;font-weight:800">${UI.escapeHtml(d.vehiculo_placa)}</div>
-                <div class="text-muted text-sm">Aux: ${UI.escapeHtml(_abrev(auxMap[d.aux_entrega_1_id] || ''))}</div>
+                <div style="font-size:1.05rem;font-weight:800">${UI.escapeHtml(nombreAux)}</div>
+                <div class="text-muted text-sm">En ruta${UI.escapeHtml(placaInfo)}</div>
               </div>
               <button class="btn btn-primary btn-sm" onclick="UI_CUADRE.abrirCuadre('${d.id}')">
                 Registrar cuadre
               </button>
             </div>
-          </div>`).join('');
+          </div>`;
+        }).join('');
       }
 
       if (cerrados.length) {
         html += `<h3 style="margin:1rem 0 .75rem;font-size:1rem;color:var(--gray-700)">Cerrados hoy</h3>`;
         html += cerrados.map(d => {
+          const nombreAux = auxMap[d.aux_entrega_1_id] || 'Sin auxiliar';
+          const placaInfo = (d.vehiculo_placa && d.vehiculo_placa !== 'N/A') ? ` · ${d.vehiculo_placa}` : '';
           const badge = {
             cerrado_sin_novedad:  '<span class="badge badge-green">Sin novedad</span>',
             cerrado_con_faltante: '<span class="badge badge-red">Con faltante</span>',
@@ -53,8 +63,8 @@ const UI_CUADRE = (() => {
             <div class="card" style="margin-bottom:.75rem">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
                 <div>
-                  <div style="font-weight:700">${UI.escapeHtml(d.vehiculo_placa)}</div>
-                  <div class="text-muted text-sm">Aux: ${UI.escapeHtml(_abrev(auxMap[d.aux_entrega_1_id] || ''))}</div>
+                  <div style="font-weight:700">${UI.escapeHtml(nombreAux)}</div>
+                  <div class="text-muted text-sm">${new Date(d.created_at).toLocaleDateString('es-CO')}${UI.escapeHtml(placaInfo)}</div>
                 </div>
                 ${badge}
               </div>
@@ -83,12 +93,13 @@ const UI_CUADRE = (() => {
 
   async function abrirCuadre(despachoId) {
     UI.setLoading(true);
-    const [despacho, detalle, comprobantes, tipos, usuarios, clientes, valores] = await Promise.all([
+    const [despacho, detalle, comprobantes, tipos, usuarios, auxEntregaAll, clientes, valores] = await Promise.all([
       DB_CARGUE.getDespachoById(despachoId),
       DB_CARGUE.getDespachoDetalle(despachoId),
       DB_CARGUE.getComprobantes(despachoId),
       DB.getTipos(),
       DB.getUsuarios(true),
+      DB_CARGUE.getAuxiliaresEntrega(false),
       DB_CARGUE.getClientes(true),
       DB.getValoresVigentes(),
     ]);
@@ -100,6 +111,7 @@ const UI_CUADRE = (() => {
     valores.forEach(v => { valorMap[v.tipo_id] = v.valor; });
     const auxMap    = {};
     usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
+    auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
     const clienteMap = {};
     clientes.forEach(c => { clienteMap[c.id] = c.nombre; });
 
@@ -115,65 +127,55 @@ const UI_CUADRE = (() => {
       prestamos[c.tipo_id] = (prestamos[c.tipo_id] || 0) + c.cantidad;
     });
 
-    const auxRecibo  = usuarios.filter(u => u.roles.includes('aux_recibo') || u.roles.includes('administrador'));
-    const auxEntrega = await DB_CARGUE.getAuxiliaresEntrega(true);
+    const nombreAuxEntrega = auxMap[despacho.aux_entrega_1_id] || 'Auxiliar';
+    const placaTxt = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? ` · ${despacho.vehiculo_placa}` : '';
 
-    UI.openDrawer(`Cuadre · ${despacho.vehiculo_placa}`, () => {
-      const filasHtml = tipos.map(t => {
+    UI.openDrawer(`Cuadre · ${_abrev(nombreAuxEntrega)}`, () => {
+      const cardsHtml = tipos.map(t => {
         const s = salio[t.id] || 0;
         const p = prestamos[t.id] || 0;
         const esp = s - p;
         return `
-          <tr id="cuadre-row-${t.id}">
-            <td><strong>${UI.escapeHtml(t.nombre)}</strong></td>
-            <td style="text-align:right">${s}</td>
-            <td style="text-align:right">${p}</td>
-            <td style="text-align:right;font-weight:700">${esp}</td>
-            <td>
-              <input class="form-control form-control-sm cuadre-regreso" type="number"
-                min="0" max="${esp}" value="0"
-                data-tipo="${t.id}" data-esperado="${esp}" data-valor="${valorMap[t.id] || 0}" />
-            </td>
-            <td>
-              <input class="form-control form-control-sm cuadre-danadas" type="number"
-                min="0" value="0" data-tipo="${t.id}" />
-            </td>
-            <td class="cuadre-faltante-cell" id="falt-${t.id}" style="text-align:right;font-weight:800;color:var(--danger)">0</td>
-            <td class="cuadre-valor-cell"    id="valf-${t.id}" style="text-align:right;color:var(--danger)">$0</td>
-          </tr>`;
+          <div class="card" id="cuadre-row-${t.id}" style="margin-bottom:.75rem;padding:.875rem">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.25rem">
+              <strong style="font-size:1rem">${UI.escapeHtml(t.nombre)}</strong>
+              <span class="text-muted text-sm">
+                Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong> · Esperado: <strong>${esp}</strong>
+              </span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.5rem">
+              <div>
+                <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Regresó (buen estado)</label>
+                <input class="form-control cuadre-regreso" type="number" inputmode="numeric"
+                  min="0" max="${esp}" value="0"
+                  style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
+                  data-tipo="${t.id}" data-esperado="${esp}" data-valor="${valorMap[t.id] || 0}" />
+              </div>
+              <div>
+                <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Dañadas</label>
+                <input class="form-control cuadre-danadas" type="number" inputmode="numeric"
+                  min="0" value="0"
+                  style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
+                  data-tipo="${t.id}" />
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:.85rem;padding-top:.35rem;border-top:1px solid var(--border)">
+              <span>Faltante: <strong class="cuadre-faltante-cell" id="falt-${t.id}" style="color:var(--danger)">0</strong></span>
+              <span class="cuadre-valor-cell" id="valf-${t.id}" style="font-weight:700;color:var(--danger)">$0</span>
+            </div>
+          </div>`;
       }).join('');
 
       return `
         <div style="margin-bottom:1rem">
-          <strong>${UI.escapeHtml(despacho.vehiculo_placa)}</strong>
-          <span class="text-muted text-sm"> · ${new Date(despacho.created_at).toLocaleDateString('es-CO')}</span>
+          <strong>${UI.escapeHtml(nombreAuxEntrega)}</strong>
+          <span class="text-muted text-sm">${UI.escapeHtml(placaTxt)} · ${new Date(despacho.created_at).toLocaleDateString('es-CO')}</span>
+          <div class="text-muted text-sm" style="margin-top:.2rem">Recibe: <strong>${UI.escapeHtml(AUTH.getCurrentUser() || '')}</strong></div>
         </div>
 
-        <div class="table-wrapper" style="margin-bottom:1rem;font-size:.82rem">
-          <table class="data-table">
-            <thead><tr>
-              <th>Tipo</th>
-              <th style="text-align:right">Salió</th>
-              <th style="text-align:right">Préstamos</th>
-              <th style="text-align:right">Esperado</th>
-              <th style="min-width:90px">Regresó</th>
-              <th style="min-width:80px">Dañadas</th>
-              <th style="text-align:right">Faltante</th>
-              <th style="text-align:right">Valor</th>
-            </tr></thead>
-            <tbody>${filasHtml}</tbody>
-          </table>
-        </div>
+        ${cardsHtml}
 
         <div id="cuadre-total-preview" style="margin-bottom:1rem;padding:.75rem 1rem;background:var(--gray-50);border-radius:var(--radius-sm);font-weight:700;text-align:right"></div>
-
-        <div class="form-group">
-          <label>Aux. recibo</label>
-          <select id="cuadre-aux-recibo" class="form-control">
-            <option value="">Seleccionar...</option>
-            ${auxRecibo.map(u => `<option value="${u.id}">${UI.escapeHtml(u.nombre)}</option>`).join('')}
-          </select>
-        </div>
 
         <div class="form-group">
           <label>Observaciones del auxiliar (opcional)</label>
@@ -236,10 +238,10 @@ const UI_CUADRE = (() => {
   }
 
   async function _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap) {
-    const auxReciboId = document.getElementById('cuadre-aux-recibo')?.value;
+    const auxReciboId = AUTH.getCurrentUserId();
     const observacion = document.getElementById('cuadre-observacion')?.value.trim();
 
-    if (!auxReciboId) { UI.toast('Selecciona el auxiliar de recibo', 'error'); return; }
+    if (!auxReciboId) { UI.toast('Sesión de recibo no válida', 'error'); return; }
 
     // Recopilar datos por tipo
     const filas = tipos.map(t => {
@@ -256,26 +258,24 @@ const UI_CUADRE = (() => {
 
     const hayFaltante = filas.some(f => f.faltante > 0);
 
-    // Solicitar firmas
+    // Solicitar firma del auxiliar de entrega (quien recibe queda trazado en aux_recibo_id por sesión)
     UI.closeDrawer();
-
-    const nombreAuxRecibo = auxMap[auxReciboId] || 'Aux. Recibo';
-    const firmaRecibo = await FIRMA.solicitarFirma(nombreAuxRecibo, 'entrada', `Cuadre · ${despacho.vehiculo_placa}`);
 
     let firmaAux1 = null;
     if (despacho.aux_entrega_1_id) {
       const nombre1 = auxMap[despacho.aux_entrega_1_id] || 'Aux. Entrega';
-      firmaAux1 = await FIRMA.solicitarFirma(nombre1, 'entrada', `Cuadre · ${despacho.vehiculo_placa}`);
+      const placaCtx = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? ` · ${despacho.vehiculo_placa}` : '';
+      firmaAux1 = await FIRMA.solicitarFirma(nombre1, 'entrada', `Cuadre${placaCtx}`);
     }
 
     UI.setLoading(true);
     try {
       // Crear cuadre
       const cuadre = await DB_CARGUE.crearCuadre({
-        despacho_id:        despacho.id,
-        aux_recibo_id:      auxReciboId,
-        observacion:        observacion || null,
-        firma_aux_recibo:   firmaRecibo || null,
+        despacho_id:         despacho.id,
+        aux_recibo_id:       auxReciboId,
+        observacion:         observacion || null,
+        firma_aux_recibo:    null,
         firma_aux_entrega_1: firmaAux1 || null,
       });
 
