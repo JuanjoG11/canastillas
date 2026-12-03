@@ -52,6 +52,7 @@ const UI_CONFIG = (() => {
         document.getElementById(`config-tab-${tab}`)?.classList.remove('hidden');
 
         if (tab === 'usuarios')   await _renderTabUsuarios();
+        if (tab === 'auxiliares') await _renderTabAuxiliares();
         if (tab === 'valores')    await _renderTabValores();
         if (tab === 'zonas')      await _renderTabZonas();
         if (tab === 'vehiculos')  await _renderTabVehiculos();
@@ -59,6 +60,93 @@ const UI_CONFIG = (() => {
         if (tab === 'parametros') await _renderTabParametros();
       });
     });
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // TAB: AUXILIARES DE ENTREGA
+  // ═══════════════════════════════════════════════════════
+
+  async function _renderTabAuxiliares() {
+    const el = document.getElementById('auxiliares-entrega-lista');
+    if (!el) return;
+    el.innerHTML = `<div class="text-muted text-sm" style="padding:.5rem">Cargando...</div>`;
+    try {
+      const auxiliares = await DB_CARGUE.getAuxiliaresEntrega(false);
+      if (!auxiliares.length) {
+        el.innerHTML = `<p class="text-muted text-sm">Sin auxiliares. Ejecuta el SQL de insercion o agrega uno manualmente.</p>`;
+        return;
+      }
+      el.innerHTML = `<div class="table-wrapper"><table class="data-table" style="font-size:.85rem">
+        <thead><tr>
+          <th>Nombre</th>
+          <th>Cedula</th>
+          <th style="text-align:center">Estado</th>
+          <th style="text-align:center">Accion</th>
+        </tr></thead>
+        <tbody>${auxiliares.map(a => `<tr class="${a.activo ? '' : 'row-inactive'}">
+          <td style="font-weight:600">${UI.escapeHtml(a.nombre)}</td>
+          <td style="font-family:monospace">${UI.escapeHtml(a.cedula)}</td>
+          <td style="text-align:center">${a.activo ? '<span class="badge badge-green">Activo</span>' : '<span class="badge badge-gray">Inactivo</span>'}</td>
+          <td style="text-align:center">
+            ${a.activo
+              ? `<button class="btn-icon" onclick="UI_CONFIG.toggleAuxiliar('${a.id}', false)" title="Desactivar">🔒</button>`
+              : `<button class="btn-icon" onclick="UI_CONFIG.toggleAuxiliar('${a.id}', true)"  title="Activar">🔓</button>`}
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+    } catch (err) {
+      el.innerHTML = `<p style="color:var(--danger)">${UI.escapeHtml(err.message)}</p>`;
+    }
+
+    const btnNuevo = document.getElementById('btn-nuevo-auxiliar');
+    if (btnNuevo && !btnNuevo._bound) {
+      btnNuevo._bound = true;
+      btnNuevo.addEventListener('click', () => _abrirFormAuxiliar());
+    }
+  }
+
+  function _abrirFormAuxiliar() {
+    UI.openDrawer('Nuevo auxiliar de entrega', () => `
+      <form id="form-auxiliar" novalidate>
+        <div class="form-group">
+          <label>Nombre completo</label>
+          <input id="ax-nombre" class="form-control" type="text"
+            autocapitalize="words" placeholder="NOMBRE APELLIDO" required />
+        </div>
+        <div class="form-group">
+          <label>Cedula</label>
+          <input id="ax-cedula" class="form-control" type="text"
+            inputmode="numeric" placeholder="Sin puntos" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top:1rem">Crear auxiliar</button>
+      </form>`,
+    async () => {
+      const nombre = document.getElementById('ax-nombre')?.value.trim().toUpperCase();
+      const cedula = document.getElementById('ax-cedula')?.value.trim();
+      if (!nombre || !cedula) { UI.toast('Nombre y cedula son obligatorios', 'error'); return; }
+      UI.setLoading(true);
+      try {
+        await DB_CARGUE.crearAuxiliarEntrega(cedula, nombre);
+        UI.toast('Auxiliar creado', 'success');
+        UI.closeDrawer();
+        await _renderTabAuxiliares();
+      } catch (err) {
+        UI.toast('Error: ' + err.message, 'error');
+      }
+      UI.setLoading(false);
+    });
+  }
+
+  async function toggleAuxiliar(id, activo) {
+    UI.setLoading(true);
+    try {
+      await DB_CARGUE.toggleAuxiliarEntrega(id, activo);
+      UI.toast(`Auxiliar ${activo ? 'activado' : 'desactivado'}`, 'success');
+      await _renderTabAuxiliares();
+    } catch (err) {
+      UI.toast('Error: ' + err.message, 'error');
+    }
+    UI.setLoading(false);
   }
 
   // ═══════════════════════════════════════════════════════
@@ -539,7 +627,7 @@ const UI_CONFIG = (() => {
     abrirFormUsuario,
     toggleUsuario,
     toggleVehiculo,
-    // exponer render para cuando la tab se abre externamente
+    toggleAuxiliar,
     renderTabUsuarios: _renderTabUsuarios,
   };
 })();

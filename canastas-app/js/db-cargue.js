@@ -33,6 +33,36 @@ const DB_CARGUE = (() => {
   const first = d      => Array.isArray(d) ? d[0] : d;
 
   // ═══════════════════════════════════════════════════════
+  // AUXILIARES DE ENTREGA (sin login, solo firman)
+  // ═══════════════════════════════════════════════════════
+
+  async function getAuxiliaresEntrega(soloActivos = true) {
+    const url = soloActivos
+      ? '/auxiliares_entrega?activo=eq.true&order=nombre.asc'
+      : '/auxiliares_entrega?order=nombre.asc';
+    return (await GET(url)) || [];
+  }
+
+  async function getAuxiliarEntregaById(id) {
+    const data = await GET(`/auxiliares_entrega?id=eq.${encodeURIComponent(id)}`);
+    return data && data[0] ? data[0] : null;
+  }
+
+  async function crearAuxiliarEntrega(cedula, nombre) {
+    const data = await POST('/auxiliares_entrega', {
+      cedula: cedula.trim(),
+      nombre: nombre.trim().toUpperCase(),
+      activo: true,
+    });
+    return first(data);
+  }
+
+  async function toggleAuxiliarEntrega(id, activo) {
+    const data = await PATCH(`/auxiliares_entrega?id=eq.${encodeURIComponent(id)}`, { activo });
+    return first(data);
+  }
+
+  // ═══════════════════════════════════════════════════════
   // DESPACHOS
   // ═══════════════════════════════════════════════════════
 
@@ -269,6 +299,9 @@ const DB_CARGUE = (() => {
   }
 
   return {
+    // auxiliares entrega
+    getAuxiliaresEntrega, getAuxiliarEntregaById,
+    crearAuxiliarEntrega, toggleAuxiliarEntrega,
     // despachos
     getDespachos, getDespachoById, getDespachoDetalle,
     crearDespacho, agregarDetalleDespacho, actualizarDespacho,

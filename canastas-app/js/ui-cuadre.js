@@ -115,7 +115,8 @@ const UI_CUADRE = (() => {
       prestamos[c.tipo_id] = (prestamos[c.tipo_id] || 0) + c.cantidad;
     });
 
-    const auxRecibo = usuarios.filter(u => u.roles.includes('aux_recibo') || u.roles.includes('administrador'));
+    const auxRecibo  = usuarios.filter(u => u.roles.includes('aux_recibo') || u.roles.includes('administrador'));
+    const auxEntrega = await DB_CARGUE.getAuxiliaresEntrega(true);
 
     UI.openDrawer(`Cuadre · ${despacho.vehiculo_placa}`, () => {
       const filasHtml = tipos.map(t => {

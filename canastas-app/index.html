@@ -249,7 +249,8 @@
         </div>
 
         <div class="config-tabs" id="config-tabs">
-          <button class="config-tab active" data-tab="usuarios">ðŸ‘¥ Usuarios</button>
+          <button class="config-tab active" data-tab="usuarios">Usuarios</button>
+          <button class="config-tab" data-tab="auxiliares">Auxiliares</button>
           <button class="config-tab" data-tab="valores">ðŸ’² Valores</button>
           <button class="config-tab" data-tab="zonas">ðŸ“ Zonas</button>
           <button class="config-tab" data-tab="vehiculos">ðŸš› VehÃ­culos</button>
@@ -283,7 +284,16 @@
         </div>
 
         <!-- â”€â”€ PestaÃ±a Valores â”€â”€ -->
-        <div id="config-tab-valores" class="config-panel hidden">
+                <!-- Pestana Auxiliares de entrega -->
+        <div id="config-tab-auxiliares" class="config-panel hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
+            <h3 style="margin:0;font-size:1rem;font-weight:700">Auxiliares de entrega (41)</h3>
+            <button id="btn-nuevo-auxiliar" class="btn btn-primary btn-sm">+ Nuevo auxiliar</button>
+          </div>
+          <p class="text-muted text-sm mb-2">No tienen login. Solo aparecen en el dropdown del cargue y firman en la tablet.</p>
+          <div id="auxiliares-entrega-lista"></div>
+        </div>
+<div id="config-tab-valores" class="config-panel hidden">
           <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Valores de cobro por tipo</h3>
           <div id="valores-lista" style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem"></div>
           <div class="card" style="max-width:420px">

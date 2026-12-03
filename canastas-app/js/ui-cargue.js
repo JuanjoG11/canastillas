@@ -100,9 +100,10 @@ const UI_CARGUE = (() => {
 
   async function abrirFormularioCargue() {
     const hoy      = new Date().toISOString().split('T')[0];
-    const [vehiculos, usuarios, zonas, tipos] = await Promise.all([
+    const [vehiculos, usuarios, auxiliaresEntrega, zonas, tipos] = await Promise.all([
       DB.getVehiculos(true),
       DB.getUsuarios(true),
+      DB_CARGUE.getAuxiliaresEntrega(true),
       DB_PROG.getProgramacionPorFecha(hoy),
       DB.getTipos(),
     ]);
@@ -110,9 +111,10 @@ const UI_CARGUE = (() => {
     const tipoMap = {};
     tipos.forEach(t => { tipoMap[t.id] = t; });
 
-    const zonasLiberadas = zonas.filter(z => z.estado === 'liberada');
-    const auxEntrega = usuarios.filter(u => u.roles.includes('aux_entrega') || u.roles.includes('administrador'));
+    const zonasLiberadas = auxiliaresEntrega; // renombramos abajo
+    const auxEntrega  = auxiliaresEntrega;
     const auxDespacho = usuarios.filter(u => u.roles.includes('aux_despacho') || u.roles.includes('administrador'));
+    const zonasLib    = zonas.filter(z => z.estado === 'liberada');
 
     UI.openDrawer('Nuevo cargue', () => `
       <form id="form-cargue" novalidate>
@@ -147,10 +149,10 @@ const UI_CARGUE = (() => {
 
         <div class="form-group">
           <label>Zonas liberadas a cargar</label>
-          ${zonasLiberadas.length === 0
+          ${zonasLib.length === 0
             ? '<p class="text-muted text-sm">No hay zonas liberadas. El despachador debe verificar primero.</p>'
             : `<div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
-                ${zonasLiberadas.map(z => {
+                ${zonasLib.map(z => {
                   const t = tipoMap[z.tipo_id] || {};
                   return `<label class="checkbox-label">
                     <input type="checkbox" name="zonas" value="${z.id}"
