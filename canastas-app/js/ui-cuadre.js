@@ -66,7 +66,12 @@ const UI_CUADRE = (() => {
                   <div style="font-weight:700">${UI.escapeHtml(nombreAux)}</div>
                   <div class="text-muted text-sm">${new Date(d.created_at).toLocaleDateString('es-CO')}${UI.escapeHtml(placaInfo)}</div>
                 </div>
-                ${badge}
+                <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+                  ${badge}
+                  ${(d.estado === 'cerrado_con_faltante' || d.estado === 'en_disputa')
+                    ? `<button class="btn btn-secondary btn-sm" onclick="UI_CUADRE.verDocumentoDescuento('${d.id}')">📄 Documento</button>`
+                    : ''}
+                </div>
               </div>
             </div>`;
         }).join('');
@@ -110,8 +115,9 @@ const UI_CUADRE = (() => {
     const valorMap  = {};
     valores.forEach(v => { valorMap[v.tipo_id] = v.valor; });
     const auxMap    = {};
-    usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
-    auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
+    const auxObjMap = {};
+    usuarios.forEach(u => { auxMap[u.id] = u.nombre; auxObjMap[u.id] = u; });
+    auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; auxObjMap[a.id] = a; });
     const clienteMap = {};
     clientes.forEach(c => { clienteMap[c.id] = c.nombre; });
 
@@ -166,11 +172,47 @@ const UI_CUADRE = (() => {
           </div>`;
       }).join('');
 
+      const compHtml = comprobantes.length
+        ? `<div style="margin-bottom:.65rem;display:flex;flex-direction:column;gap:.35rem">
+            ${comprobantes.map(c => {
+              const cli = clienteMap[c.cliente_id] || 'Cliente';
+              const mov = c.tipo_movimiento === 'prestamo' ? 'Préstamo' : 'Recuperación';
+              const badgeCls = c.tipo_movimiento === 'prestamo' ? 'badge-orange' : 'badge-green';
+              const tNom = tipoMap[c.tipo_id]?.nombre || c.tipo_id;
+              return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;padding:.35rem .5rem;background:var(--gray-50);border-radius:var(--radius-sm)">
+                <span><strong>${UI.escapeHtml(cli)}</strong> · ${UI.escapeHtml(tNom)} (${c.cantidad})</span>
+                <span class="badge ${badgeCls}">${mov}</span>
+              </div>`;
+            }).join('')}
+          </div>`
+        : `<p class="text-muted text-sm" style="margin-bottom:.65rem">Sin comprobantes registrados aún.</p>`;
+
       return `
         <div style="margin-bottom:1rem">
           <strong>${UI.escapeHtml(nombreAuxEntrega)}</strong>
           <span class="text-muted text-sm">${UI.escapeHtml(placaTxt)} · ${new Date(despacho.created_at).toLocaleDateString('es-CO')}</span>
           <div class="text-muted text-sm" style="margin-top:.2rem">Recibe: <strong>${UI.escapeHtml(AUTH.getCurrentUser() || '')}</strong></div>
+        </div>
+
+        <div class="card" style="margin-bottom:1rem;padding:.875rem;border-left:4px solid var(--brand)">
+          <div style="font-weight:700;font-size:.9rem;margin-bottom:.5rem">Comprobantes de clientes (préstamo / recuperación)</div>
+          ${compHtml}
+          ${clientes.length ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.5rem">
+            <select id="comp-cliente" class="form-control form-control-sm" style="grid-column:1 / -1">
+              <option value="">Seleccionar cliente...</option>
+              ${clientes.map(c => `<option value="${c.id}">${UI.escapeHtml((c.codigo ? c.codigo + ' · ' : '') + c.nombre)}</option>`).join('')}
+            </select>
+            <select id="comp-mov" class="form-control form-control-sm">
+              <option value="prestamo">Préstamo (carga al cliente)</option>
+              <option value="recuperacion">Recuperación (abona cliente)</option>
+            </select>
+            <select id="comp-tipo" class="form-control form-control-sm">
+              ${tipos.map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
+            </select>
+            <input id="comp-cant" class="form-control form-control-sm" type="number" inputmode="numeric" min="1" placeholder="Cantidad" />
+            <button type="button" id="btn-agregar-comp" class="btn btn-secondary btn-sm">+ Agregar</button>
+          </div>` : `<p class="text-muted text-sm" style="margin:0">Sin clientes activos. Robin puede cargarlos en <strong>Clientes</strong>.</p>`}
         </div>
 
         ${cardsHtml}
@@ -190,11 +232,45 @@ const UI_CUADRE = (() => {
         </div>`;
     }, null);
 
-    // Bindear cálculo en tiempo real
+    // Bindear cálculo en tiempo real y comprobantes
     setTimeout(() => {
       _bindCuadreCalculo(tipos, valorMap);
+      document.getElementById('btn-agregar-comp')?.addEventListener('click', async () => {
+        const clienteId = document.getElementById('comp-cliente')?.value;
+        const mov       = document.getElementById('comp-mov')?.value || 'prestamo';
+        const tipoId    = document.getElementById('comp-tipo')?.value;
+        const cant      = parseInt(document.getElementById('comp-cant')?.value || '0', 10);
+
+        if (!clienteId)         { UI.toast('Selecciona un cliente', 'error'); return; }
+        if (!cant || cant <= 0) { UI.toast('Ingresa una cantidad válida', 'error'); return; }
+
+        UI.setLoading(true);
+        try {
+          const comp = await DB_CARGUE.agregarComprobante({
+            despacho_id:     despachoId,
+            cliente_id:      clienteId,
+            tipo_movimiento: mov,
+            tipo_id:         tipoId,
+            cantidad:        cant,
+          });
+          await DB_CARGUE.agregarKardex({
+            cliente_id:      clienteId,
+            tipo_id:         tipoId,
+            tipo_movimiento: mov,
+            cantidad:        cant,
+            notas:           mov === 'prestamo' ? 'Préstamo en ruta (cuadre)' : 'Recuperación en ruta (cuadre)',
+            comprobante_id:  comp?.id || null,
+            despacho_id:     despachoId,
+          });
+          UI.toast('Comprobante registrado en inventario del cliente', 'success');
+          await abrirCuadre(despachoId);
+        } catch (err) {
+          UI.toast('Error al registrar comprobante: ' + err.message, 'error');
+          UI.setLoading(false);
+        }
+      });
       document.getElementById('btn-cuadre-confirmar')?.addEventListener('click', async () => {
-        await _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap);
+        await _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap, auxObjMap);
       });
     }, 150);
   }
@@ -237,7 +313,7 @@ const UI_CUADRE = (() => {
     actualizarTotal();
   }
 
-  async function _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap) {
+  async function _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap, auxObjMap = {}) {
     const auxReciboId = AUTH.getCurrentUserId();
     const observacion = document.getElementById('cuadre-observacion')?.value.trim();
 
@@ -307,12 +383,134 @@ const UI_CUADRE = (() => {
         : hayFaltante ? 'cerrado_con_faltante' : 'cerrado_sin_novedad';
       await DB_CARGUE.actualizarDespacho(despacho.id, { estado: estadoFinal });
 
+      // Si hay faltante, generar Acta / Documento de descuento
+      let actaGenerada = null;
+      if (hayFaltante) {
+        const params     = await DB.getParametros().catch(() => null);
+        const auxObj     = auxObjMap[despacho.aux_entrega_1_id] || {};
+        const fechaHoy   = new Date().toLocaleDateString('es-CO');
+        const cantG      = filas.find(f => f.tipo_id === 'grande')?.faltante  || 0;
+        const cantM      = filas.find(f => f.tipo_id === 'mediana')?.faltante || 0;
+        const cantP      = filas.find(f => f.tipo_id === 'pequena')?.faltante || 0;
+        const totalValor = filas.reduce((s, f) => s + f.faltante * (valorMap[f.tipo_id] || 0), 0);
+
+        const plantilla = params?.texto_acta_cuadre ||
+          'En el cierre de la ruta del [fecha], vehículo [placa], se registra un faltante, incluidas las canastillas dañadas, de [X] grandes, [X] medianas y [X] pequeñas, por un valor total de $[valor]. Reconozco este faltante y autorizo a TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. a descontarlo de mi salario en la próxima quincena. [observaciones]';
+
+        let textoFirmado = plantilla
+          .replace('[fecha]', fechaHoy)
+          .replace('[placa]', despacho.vehiculo_placa || 'N/A')
+          .replace('[X]', cantG)
+          .replace('[X]', cantM)
+          .replace('[X]', cantP)
+          .replace('[valor]', totalValor.toLocaleString('es-CO'))
+          .replace(/\[observaciones[^\]]*\]/i, observacion ? `Observaciones: ${observacion}` : '');
+
+        actaGenerada = await DB_CARGUE.crearActa({
+          tipo_acta:     'cuadre',
+          referencia_id: cuadre.id,
+          texto_firmado: textoFirmado,
+        });
+      }
+
       UI.toast(`Cuadre registrado: ${estadoFinal.replace(/_/g, ' ')}`, hayFaltante ? 'info' : 'success');
       await render();
+      if (actaGenerada) {
+        await verDocumentoDescuento(despacho.id);
+      }
     } catch (err) {
       UI.toast('Error: ' + err.message, 'error');
     }
     UI.setLoading(false);
+  }
+
+  async function verDocumentoDescuento(despachoId) {
+    UI.setLoading(true);
+    try {
+      const [despacho, cuadre, tipos, usuarios, auxEntregaAll, valores] = await Promise.all([
+        DB_CARGUE.getDespachoById(despachoId),
+        DB_CARGUE.getCuadreByDespacho(despachoId),
+        DB.getTipos(),
+        DB.getUsuarios(),
+        DB_CARGUE.getAuxiliaresEntrega(false),
+        DB.getValoresVigentes(),
+      ]);
+      if (!cuadre) { UI.toast('Sin cuadre registrado', 'info'); UI.setLoading(false); return; }
+
+      const [detalle, actas] = await Promise.all([
+        DB_CARGUE.getCuadreDetalle(cuadre.id),
+        DB.api('GET', `/actas?referencia_id=eq.${encodeURIComponent(cuadre.id)}&order=created_at.desc&limit=1`),
+      ]);
+      const acta = actas && actas[0] ? actas[0] : null;
+
+      const auxObjMap = {};
+      usuarios.forEach(u => { auxObjMap[u.id] = u; });
+      auxEntregaAll.forEach(a => { auxObjMap[a.id] = a; });
+      const tipoMap = {};
+      tipos.forEach(t => { tipoMap[t.id] = t; });
+      const valorMap = {};
+      valores.forEach(v => { valorMap[v.tipo_id] = v.valor; });
+
+      const auxEntrega = auxObjMap[despacho.aux_entrega_1_id] || {};
+      const auxRecibo  = auxObjMap[cuadre.aux_recibo_id] || {};
+      const faltRows   = detalle.filter(d => d.faltante > 0);
+      const totalVal   = faltRows.reduce((s, d) => s + d.faltante * (valorMap[d.tipo_id] || 0), 0);
+
+      UI.setLoading(false);
+      UI.openDrawer('Documento de descuento', () => `
+        <div id="doc-descuento-print" style="background:#fff;padding:.5rem">
+          <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:.75rem;margin-bottom:1rem">
+            <div style="font-weight:800;font-size:1rem">TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</div>
+            <div class="text-muted text-sm">NIT 900.973.932-9 · Autorización de descuento por faltante</div>
+            ${acta ? `<div style="font-family:monospace;font-weight:700;margin-top:.25rem">Consecutivo: ${UI.escapeHtml(acta.consecutivo)}</div>` : ''}
+          </div>
+
+          <div style="font-size:.85rem;margin-bottom:1rem;line-height:1.5">
+            <div><strong>Fecha:</strong> ${new Date(cuadre.created_at).toLocaleString('es-CO')}</div>
+            <div><strong>Auxiliar responsable:</strong> ${UI.escapeHtml(auxEntrega.nombre || '—')} · CC ${UI.escapeHtml(auxEntrega.cedula || '—')}</div>
+            <div><strong>Recibió en bodega:</strong> ${UI.escapeHtml(auxRecibo.nombre || '—')}</div>
+            ${despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A' ? `<div><strong>Vehículo:</strong> ${UI.escapeHtml(despacho.vehiculo_placa)}</div>` : ''}
+          </div>
+
+          <div class="table-wrapper" style="margin-bottom:1rem">
+            <table class="data-table" style="font-size:.82rem">
+              <thead><tr><th>Tipo</th><th style="text-align:right">Faltante</th><th style="text-align:right">Valor</th></tr></thead>
+              <tbody>
+                ${faltRows.map(r => {
+                  const val = r.faltante * (valorMap[r.tipo_id] || 0);
+                  return `<tr>
+                    <td>${UI.escapeHtml(tipoMap[r.tipo_id]?.nombre || r.tipo_id)}</td>
+                    <td style="text-align:right;font-weight:700">${r.faltante}</td>
+                    <td style="text-align:right">$${val.toLocaleString('es-CO')}</td>
+                  </tr>`;
+                }).join('')}
+                <tr style="font-weight:800;background:var(--gray-100)">
+                  <td colspan="2">Total a descontar</td>
+                  <td style="text-align:right;color:var(--danger)">$${totalVal.toLocaleString('es-CO')}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="padding:.75rem;background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.82rem;line-height:1.55;margin-bottom:1rem">
+            ${UI.escapeHtml(acta?.texto_firmado || 'Autorizo a TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. a descontar de mi salario el valor correspondiente al faltante registrado.')}
+          </div>
+
+          ${cuadre.firma_aux_entrega_1
+            ? `<div style="margin-bottom:1rem">
+                 <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma del auxiliar</div>
+                 <img src="${cuadre.firma_aux_entrega_1}" style="max-width:100%;max-height:140px;border:1px solid var(--border);border-radius:var(--radius-sm)" />
+               </div>`
+            : ''}
+        </div>
+        <button type="button" class="btn btn-primary btn-block" onclick="window.print()">
+          🖨️ Imprimir / Guardar PDF
+        </button>
+      `, null);
+    } catch (err) {
+      UI.setLoading(false);
+      UI.toast('Error al cargar documento: ' + err.message, 'error');
+    }
   }
 
   function _quincenaActual() {
@@ -327,5 +525,5 @@ const UI_CUADRE = (() => {
     return p.length >= 2 ? p[0] + ' ' + p[1] : p[0];
   }
 
-  return { render, abrirCuadre };
+  return { render, abrirCuadre, verDocumentoDescuento };
 })();

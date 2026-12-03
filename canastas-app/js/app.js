@@ -283,6 +283,9 @@ const APP = (() => {
       fechaInput.value = manana.toISOString().split('T')[0];
     }
 
+    // Cargar historial de importaciones
+    await _renderHistorialImportaciones();
+
     // Cargar tabla zona→tipo
     const ztEl = document.getElementById('zona-tipo-tabla');
     if (ztEl) {
@@ -683,6 +686,8 @@ const APP = (() => {
       const btnP = document.getElementById('btn-imp-procesar');
       if (btnP) btnP.disabled = true;
 
+      await _renderHistorialImportaciones();
+
     } catch (err) {
       UI.toast('Error al guardar: ' + err.message, 'error');
     } finally {
@@ -820,7 +825,103 @@ const APP = (() => {
   // ARRANQUE
   // ═══════════════════════════════════════════════════════
 
+  async function _renderHistorialImportaciones() {
+    const histEl = document.getElementById('imp-historial');
+    if (!histEl) return;
+
+    try {
+      const [imps, usuarios] = await Promise.all([
+        DB.api('GET', '/importaciones?order=created_at.desc&limit=30'),
+        DB.getUsuarios(),
+      ]);
+
+      if (!imps || !imps.length) {
+        histEl.innerHTML = `<p class="text-muted text-sm">Todavía no hay archivos importados.</p>`;
+        return;
+      }
+
+      const userMap = {};
+      usuarios.forEach(u => { userMap[u.id] = u.nombre; });
+
+      histEl.innerHTML = `
+        <div class="table-wrapper">
+          <table class="data-table" style="font-size:.82rem">
+            <thead>
+              <tr>
+                <th>Fecha op.</th>
+                <th>Archivo</th>
+                <th style="text-align:right">Zonas</th>
+                <th style="text-align:right">Canastillas</th>
+                <th>Cargado por</th>
+                <th style="text-align:center">Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${imps.map(imp => {
+                const fechaCargue = imp.created_at
+                  ? new Date(imp.created_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
+                  : '—';
+                const quien = _abrevNombre(userMap[imp.usuario_id] || '—');
+                return `<tr>
+                  <td style="font-weight:700;white-space:nowrap">${UI.escapeHtml(imp.fecha_operacion || '—')}</td>
+                  <td>${UI.escapeHtml(imp.nombre_archivo || '—')}<div class="text-muted" style="font-size:.72rem">${UI.escapeHtml(fechaCargue)}</div></td>
+                  <td style="text-align:right;font-weight:700">${imp.total_zonas ?? 0}</td>
+                  <td style="text-align:right;font-weight:700">${Number(imp.total_filas || 0).toLocaleString('es-CO')}</td>
+                  <td>${UI.escapeHtml(quien)}</td>
+                  <td style="text-align:center">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="APP.verDetalleImportacion('${imp.id}')">Ver</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    } catch (err) {
+      histEl.innerHTML = `<p style="color:var(--danger)">${UI.escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  async function verDetalleImportacion(importacionId) {
+    UI.setLoading(true);
+    try {
+      const [zonasProg, tipos] = await Promise.all([
+        DB.api('GET', `/programacion_zona?importacion_id=eq.${encodeURIComponent(importacionId)}&order=zona.asc`),
+        DB.getTipos(),
+      ]);
+      const tipoMap = {};
+      tipos.forEach(t => { tipoMap[t.id] = t; });
+      const total = (zonasProg || []).reduce((s, z) => s + (z.cantidad_programada || 0), 0);
+
+      UI.setLoading(false);
+      UI.openDrawer('Zonas cargadas', () => `
+        ${!(zonasProg && zonasProg.length)
+          ? '<p class="text-muted text-sm">No hay zonas asociadas a esta importación (puede haber sido reemplazada por una carga posterior de la misma fecha).</p>'
+          : `<div class="table-wrapper">
+               <table class="data-table" style="font-size:.82rem">
+                 <thead><tr><th>Zona</th><th>Tipo</th><th style="text-align:right">Cant.</th><th>Estado</th></tr></thead>
+                 <tbody>
+                   ${zonasProg.map(z => `<tr>
+                     <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(z.zona)}</td>
+                     <td>${UI.escapeHtml(tipoMap[z.tipo_id]?.nombre || z.tipo_id)}</td>
+                     <td style="text-align:right;font-weight:700">${z.cantidad_programada}</td>
+                     <td>${UI.escapeHtml(z.estado || '')}</td>
+                   </tr>`).join('')}
+                   <tr style="font-weight:800;background:var(--gray-100)">
+                     <td colspan="2">Total (${zonasProg.length} zonas)</td>
+                     <td style="text-align:right">${total.toLocaleString('es-CO')}</td>
+                     <td></td>
+                   </tr>
+                 </tbody>
+               </table>
+             </div>`}
+      `, null);
+    } catch (err) {
+      UI.setLoading(false);
+      UI.toast('Error al cargar detalle: ' + err.message, 'error');
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', init);
 
-  return { navigateTo, closeDrawer };
+  return { navigateTo, closeDrawer, verDetalleImportacion };
 })();
