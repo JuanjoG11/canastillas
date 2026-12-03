@@ -173,11 +173,11 @@ const APP = (() => {
     _seccionActual = seccion;
 
     // Ocultar todas las secciones
-    document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
 
     // Mostrar la elegida
     const el = document.getElementById(`section-${seccion}`);
-    if (el) el.classList.remove('hidden');
+    if (el) el.classList.add('active');
 
     // Marcar nav activo
     document.querySelectorAll('[data-nav]').forEach(b => {
