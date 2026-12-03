@@ -84,6 +84,36 @@ const AUTH = (() => {
   }
 
   // ─── Sesión ─────────────────────────────────────────────────────────────────
+  async function refrescarSesion() {
+    const actual = getSession();
+    if (!actual?.cedula) return null;
+    try {
+      const url = `${SUPABASE_URL}/rest/v1/usuarios` +
+                  `?cedula=eq.${encodeURIComponent(actual.cedula)}&activo=eq.true&select=*`;
+      const res = await fetch(url, {
+        headers: {
+          'apikey':        SUPABASE_ANON,
+          'Authorization': 'Bearer ' + SUPABASE_ANON,
+        },
+      });
+      if (!res.ok) return actual;
+      const data = await res.json();
+      if (!data || data.length === 0) { logout(); return null; }
+      const u = data[0];
+      const updated = {
+        ...actual,
+        id:     u.id,
+        nombre: u.nombre,
+        cargo:  u.cargo || '',
+        roles:  u.roles || [],
+      };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(updated));
+      return updated;
+    } catch {
+      return actual;
+    }
+  }
+
   function logout() {
     sessionStorage.removeItem(SESSION_KEY);
   }
@@ -140,6 +170,7 @@ const AUTH = (() => {
   return {
     login,
     logout,
+    refrescarSesion,
     getSession,
     isLoggedIn,
     getCurrentUser,

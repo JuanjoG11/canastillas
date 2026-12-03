@@ -23,7 +23,9 @@ const APP = (() => {
     try { await DB.init(); } catch (e) { console.warn('DB.init:', e); }
 
     if (AUTH.isLoggedIn()) {
-      await _mostrarApp();
+      await AUTH.refrescarSesion();
+      if (AUTH.isLoggedIn()) await _mostrarApp();
+      else _mostrarLogin();
     } else {
       _mostrarLogin();
     }
