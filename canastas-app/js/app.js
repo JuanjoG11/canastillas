@@ -209,9 +209,6 @@ const APP = (() => {
     const sesion = AUTH.getSession();
     if (!sesion) return;
 
-    // Nombre y roles en el hero
-    const nombreEl = document.getElementById('dash-nombre-usuario');
-    const rolesEl  = document.getElementById('dash-roles-label');
     const ETIQ = {
       facturador:'Facturador', despachador:'Despachador', aux_despacho:'Aux. de Despacho',
       aux_entrega:'Aux. de Entrega', aux_recibo:'Aux. de Recibo',
@@ -219,45 +216,48 @@ const APP = (() => {
       jefe_logistico:'Jefe Logístico', gestion_humana:'Gestión Humana',
       administrador:'Administrador', lider_proceso:'Líder de Proceso',
     };
-    if (nombreEl) nombreEl.textContent = _abrevNombre(sesion.nombre);
-    if (rolesEl)  rolesEl.textContent  = (sesion.roles || []).map(r => ETIQ[r] || r).join(' · ');
 
-    // KPIs: valores vigentes (como prueba de conectividad)
-    const kpiEl = document.getElementById('dash-kpi-row');
-    if (kpiEl) {
-      try {
-        const valores = await DB.getValoresVigentes();
-        const tipos   = await DB.getTipos();
-        const tipoMap = {};
-        tipos.forEach(t => { tipoMap[t.id] = t; });
+    const bodyEl = document.getElementById('dashboard-body');
+    if (!bodyEl) return;
 
-        kpiEl.innerHTML = valores.map(v => {
-          const t = tipoMap[v.tipo_id] || {};
-          return `<div class="kpi-card" style="border-left-color:var(--brand)">
-            <div class="kpi-label">${UI.escapeHtml(t.nombre || v.tipo_id)}</div>
-            <div class="kpi-value">$${Number(v.valor).toLocaleString('es-CO')}</div>
-            <div class="kpi-sub">${UI.escapeHtml(t.dueno || '')} · valor de cobro vigente</div>
-          </div>`;
-        }).join('');
-      } catch (err) {
-        kpiEl.innerHTML = `<p class="text-muted text-sm">Error al cargar valores: ${UI.escapeHtml(err.message)}</p>`;
-      }
+    const rolesTexto = (sesion.roles || []).map(r => ETIQ[r] || r).join(' · ');
+
+    // Cargar valores vigentes
+    let valoresHtml = '';
+    try {
+      const [valores, tipos] = await Promise.all([DB.getValoresVigentes(), DB.getTipos()]);
+      const tipoMap = {};
+      tipos.forEach(t => { tipoMap[t.id] = t; });
+      valoresHtml = valores.map(v => {
+        const t = tipoMap[v.tipo_id] || {};
+        return `<div class="kpi-card" style="border-left-color:var(--brand)">
+          <div class="kpi-label">${UI.escapeHtml(t.nombre || v.tipo_id)}</div>
+          <div class="kpi-value">$${Number(v.valor).toLocaleString('es-CO')}</div>
+          <div class="kpi-sub">${UI.escapeHtml(t.dueno || '')} · valor vigente</div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      valoresHtml = `<p class="text-muted text-sm">Sin valores cargados</p>`;
     }
 
-    // Accesos rápidos según roles
-    const accesosEl = document.getElementById('dash-accesos');
-    if (accesosEl) {
-      const menuItems = AUTH.menuVisible().filter(i => i.id !== 'dashboard');
-      accesosEl.innerHTML = menuItems.length
-        ? `<div class="dash-accesos-grid">
-            ${menuItems.map(item => `
-              <button class="acceso-card" onclick="APP.navigateTo('${item.id}')">
-                <span class="acceso-icon">${item.icon}</span>
-                <span class="acceso-label">${item.label}</span>
-              </button>`).join('')}
-           </div>`
-        : `<p class="text-muted text-sm">Sin módulos disponibles para tu rol.</p>`;
-    }
+    // Accesos rápidos
+    const menuItems = AUTH.menuVisible().filter(i => i.id !== 'dashboard');
+    const accesosHtml = menuItems.map(item => `
+      <button class="acceso-card" onclick="APP.navigateTo('${item.id}')">
+        <span class="acceso-icon">${item.icon}</span>
+        <span class="acceso-label">${item.label}</span>
+      </button>`).join('');
+
+    bodyEl.innerHTML = `
+      <div class="dash-welcome-card">
+        <div class="dash-welcome-icon">🧺</div>
+        <div class="dash-welcome-text">
+          <div class="dash-welcome-title">Bienvenido, ${UI.escapeHtml(_abrevNombre(sesion.nombre))}</div>
+          <div class="dash-welcome-sub">${UI.escapeHtml(rolesTexto)}</div>
+        </div>
+      </div>
+      <div class="kpi-row" style="margin-bottom:1.25rem">${valoresHtml}</div>
+      <div class="dash-accesos-grid">${accesosHtml}</div>`;
   }
 
   // ═══════════════════════════════════════════════════════
