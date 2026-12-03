@@ -28,13 +28,18 @@ const UI_CONFIG = (() => {
   // INIT — cargar la sección y bindear tabs
   // ═══════════════════════════════════════════════════════
 
+  let _inicializado = false;
+
   async function init() {
-    _bindTabs();
+    if (!_inicializado) {
+      _bindTabs();
+      _bindFormValores();
+      _bindFormTextos();
+      _bindFormParametros();
+      _bindFormVehiculos();
+      _inicializado = true;
+    }
     await _renderTabUsuarios();
-    _bindFormValores();
-    _bindFormTextos();
-    _bindFormParametros();
-    _bindFormVehiculos();
   }
 
   function _bindTabs() {

@@ -1524,3 +1524,25 @@ hr.divider { border: none; border-top: 2px solid var(--border); margin: 1.25rem 
 /* ─── Drawer genérico: usar el existente pero asegurar z-index ─────────────── */
 #drawer-overlay { z-index: 200; }
 
+
+/* ─── Empty state ──────────────────────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .75rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--gray-500);
+}
+.empty-icon  { font-size: 3rem; }
+.empty-title { font-size: 1.1rem; font-weight: 700; color: var(--gray-700); }
+.empty-sub   { font-size: .9rem; max-width: 360px; line-height: 1.6; }
+
+/* ─── Botón warning ────────────────────────────────────────────────────────── */
+.btn-warning {
+  background: var(--warning);
+  color: white;
+  border: none;
+}
+.btn-warning:hover { background: #A86500; }

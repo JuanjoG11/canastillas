@@ -1,0 +1,423 @@
+/**
+ * ui-tablero.js — Tablero de zonas del día + Verificación de arrumes
+ * Control de Canastillas TYM · Fase 2
+ *
+ * Estados de zona: programada → con_novedad → liberada → cargada
+ * Solo el despachador (y admin/jefe) puede liberar zonas.
+ */
+
+const UI_TABLERO = (() => {
+
+  const ESTADO_LABEL = {
+    programada:   'Programada',
+    con_novedad:  'Con novedad',
+    liberada:     'Liberada',
+    cargada:      'Cargada',
+  };
+  const ESTADO_CLASS = {
+    programada:  'zona-programada',
+    con_novedad: 'zona-con-novedad',
+    liberada:    'zona-liberada',
+    cargada:     'zona-cargada',
+  };
+  const TIPO_LABEL = {
+    grande:  'Grande · Alpina',
+    mediana: 'Mediana · Alpina',
+    pequena: 'Pequeña · TYM',
+  };
+
+  let _fecha = null;
+  let _programacion = [];
+  let _verificaciones = {};
+  let _tipos = {};
+
+  // ═══════════════════════════════════════════════════════
+  // RENDER PRINCIPAL
+  // ═══════════════════════════════════════════════════════
+
+  async function render() {
+    const bodyEl = document.getElementById('tablero-body');
+    if (!bodyEl) return;
+
+    UI.setLoading(true);
+    try {
+      // Tipos
+      const tipos = await DB.getTipos();
+      tipos.forEach(t => { _tipos[t.id] = t; });
+
+      // Buscar fechas disponibles
+      const fechas = await DB_PROG.getFechasConProgramacion();
+
+      if (!fechas.length) {
+        bodyEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <div class="empty-title">Sin programación cargada</div>
+            <div class="empty-sub">El facturador debe importar el Excel de Separación Amigable primero.</div>
+            ${AUTH.tieneAlgunRol('facturador','administrador')
+              ? `<button class="btn btn-primary" onclick="APP.navigateTo('importar-programacion')">
+                   📂 Ir a importar programación
+                 </button>`
+              : ''}
+          </div>`;
+        UI.setLoading(false);
+        return;
+      }
+
+      // Selector de fecha
+      _fecha = _fecha || fechas[0];
+
+      const fechaSelector = `
+        <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1.25rem">
+          <label style="font-weight:700;color:var(--gray-700)">Fecha de operación:</label>
+          <select id="tablero-fecha-sel" class="form-control" style="max-width:200px">
+            ${fechas.map(f => `<option value="${f}" ${f === _fecha ? 'selected' : ''}>${_fmtFecha(f)}</option>`).join('')}
+          </select>
+        </div>`;
+
+      bodyEl.innerHTML = fechaSelector + `<div id="tablero-zonas-contenido"></div>`;
+
+      document.getElementById('tablero-fecha-sel')?.addEventListener('change', async e => {
+        _fecha = e.target.value;
+        await _renderZonas();
+      });
+
+      await _renderZonas();
+
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>${UI.escapeHtml(err.message)}</div></div>`;
+    }
+    UI.setLoading(false);
+  }
+
+  async function _renderZonas() {
+    const contenidoEl = document.getElementById('tablero-zonas-contenido');
+    if (!contenidoEl) return;
+    contenidoEl.innerHTML = `<div class="text-muted text-sm" style="padding:1rem">Cargando zonas...</div>`;
+
+    UI.setLoading(true);
+    try {
+      _programacion = await DB_PROG.getProgramacionPorFecha(_fecha);
+
+      if (!_programacion.length) {
+        contenidoEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <div class="empty-title">Sin zonas para esta fecha</div>
+          </div>`;
+        UI.setLoading(false);
+        return;
+      }
+
+      // Cargar verificaciones
+      const verifs = await DB_PROG.getVerificacionesPorFecha(_fecha);
+      _verificaciones = {};
+      verifs.forEach(v => { _verificaciones[v.programacion_id] = v; });
+
+      // Resumen de estados
+      const conteos = { programada: 0, con_novedad: 0, liberada: 0, cargada: 0 };
+      _programacion.forEach(z => { conteos[z.estado] = (conteos[z.estado] || 0) + 1; });
+      const total = _programacion.length;
+      const totalCanastillas = _programacion.reduce((s, z) => s + z.cantidad_programada, 0);
+
+      const resumenHtml = `
+        <div class="kpi-row" style="margin-bottom:1.25rem">
+          <div class="kpi-card" style="border-left-color:var(--brand)">
+            <div class="kpi-label">Total zonas</div>
+            <div class="kpi-value">${total}</div>
+          </div>
+          <div class="kpi-card" style="border-left-color:var(--success)">
+            <div class="kpi-label">Liberadas</div>
+            <div class="kpi-value">${conteos.liberada}</div>
+          </div>
+          <div class="kpi-card" style="border-left-color:var(--warning)">
+            <div class="kpi-label">Con novedad</div>
+            <div class="kpi-value">${conteos.con_novedad}</div>
+          </div>
+          <div class="kpi-card" style="border-left-color:var(--gray-400)">
+            <div class="kpi-label">Programadas</div>
+            <div class="kpi-value">${conteos.programada}</div>
+          </div>
+          <div class="kpi-card" style="border-left-color:var(--brand)">
+            <div class="kpi-label">Total canastillas</div>
+            <div class="kpi-value">${totalCanastillas.toLocaleString()}</div>
+          </div>
+        </div>`;
+
+      // Tabla de zonas
+      const puedeVerificar = AUTH.tieneAlgunRol('despachador','administrador','jefe_logistico');
+
+      const filasHtml = _programacion.map(z => {
+        const v = _verificaciones[z.id];
+        const tipo = _tipos[z.tipo_id] || {};
+        const estadoClass = ESTADO_CLASS[z.estado] || '';
+        const estadoLabel = ESTADO_LABEL[z.estado] || z.estado;
+
+        // Conteo verificado
+        let conteoHtml = '<span class="text-muted">—</span>';
+        if (v) {
+          const contado = tipo.id === 'grande'  ? v.conteo_grandes
+                        : tipo.id === 'mediana' ? v.conteo_medianas
+                        : v.conteo_pequenas;
+          const dif = contado - z.cantidad_programada;
+          const difHtml = dif === 0
+            ? `<span style="color:var(--success);font-weight:700">✓ 0</span>`
+            : `<span style="color:var(--danger);font-weight:700">${dif > 0 ? '+' : ''}${dif}</span>`;
+          conteoHtml = `${contado} ${difHtml}`;
+          if (v.es_sustitucion) conteoHtml += ` <span class="badge badge-blue" style="font-size:.65rem">Sust.</span>`;
+        }
+
+        // Botones según estado y rol
+        let accionesHtml = '';
+        if (puedeVerificar && z.estado !== 'cargada') {
+          accionesHtml = `
+            <button class="btn btn-secondary btn-sm" onclick="UI_TABLERO.abrirVerificacion('${z.id}')">
+              ${z.estado === 'liberada' ? '✓ Ver' : '📋 Verificar'}
+            </button>`;
+        }
+
+        return `<tr>
+          <td style="font-family:monospace;font-weight:800;font-size:1rem">${UI.escapeHtml(z.zona)}</td>
+          <td>${UI.escapeHtml(tipo.nombre || z.tipo_id)}</td>
+          <td style="text-align:right;font-weight:700">${z.cantidad_programada}</td>
+          <td style="text-align:right">${conteoHtml}</td>
+          <td><span class="zona-estado-chip ${estadoClass}">${estadoLabel}</span></td>
+          <td style="text-align:center">${accionesHtml}</td>
+        </tr>`;
+      }).join('');
+
+      contenidoEl.innerHTML = resumenHtml + `
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Zona</th>
+                <th>Tipo</th>
+                <th style="text-align:right">Programado</th>
+                <th style="text-align:right">Contado · Dif.</th>
+                <th>Estado</th>
+                <th style="text-align:center;min-width:110px">Acción</th>
+              </tr>
+            </thead>
+            <tbody>${filasHtml}</tbody>
+          </table>
+        </div>`;
+
+    } catch (err) {
+      contenidoEl.innerHTML = `<p style="color:var(--danger);padding:1rem">${UI.escapeHtml(err.message)}</p>`;
+    }
+    UI.setLoading(false);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // DRAWER DE VERIFICACIÓN
+  // ═══════════════════════════════════════════════════════
+
+  async function abrirVerificacion(programacionId) {
+    const prog = _programacion.find(p => p.id === programacionId);
+    if (!prog) return;
+
+    const tipo  = _tipos[prog.tipo_id] || {};
+    const verif = _verificaciones[programacionId];
+    const yaLiberada = prog.estado === 'liberada';
+
+    UI.openDrawer(
+      `Verificar zona ${prog.zona}`,
+      () => {
+        const contadoPrev = verif
+          ? (tipo.id === 'grande' ? verif.conteo_grandes : tipo.id === 'mediana' ? verif.conteo_medianas : verif.conteo_pequenas)
+          : '';
+
+        return `
+          <div style="margin-bottom:1rem">
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem">
+              <span class="role-chip">${UI.escapeHtml(tipo.nombre || prog.tipo_id)}</span>
+              <span class="role-chip">Programado: ${prog.cantidad_programada}</span>
+              <span class="zona-estado-chip ${ESTADO_CLASS[prog.estado]||''}">${ESTADO_LABEL[prog.estado]||prog.estado}</span>
+            </div>
+          </div>
+
+          <form id="form-verificacion" novalidate>
+
+            <div class="form-group">
+              <label>Cantidad contada físicamente</label>
+              <input id="v-conteo" class="form-control form-control-lg" type="number"
+                min="0" value="${contadoPrev}" placeholder="0"
+                ${yaLiberada ? 'readonly' : ''} required />
+              <small class="text-muted">Programado: <strong>${prog.cantidad_programada}</strong></small>
+            </div>
+
+            <div id="v-dif-preview" style="margin-bottom:1rem"></div>
+
+            ${!yaLiberada ? `
+            <div class="form-group">
+              <label class="checkbox-label" style="font-size:1rem">
+                <input type="checkbox" id="v-es-sustitucion" />
+                Sustitución: se reemplazaron pequeñas por medianas
+              </label>
+              <div id="v-sustitucion-detalle" class="hidden" style="margin-top:.5rem">
+                <input id="v-cant-sust" class="form-control" type="number" min="1"
+                  placeholder="Cantidad sustituida" />
+                <small class="text-muted">El total de la zona no cambia.</small>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="checkbox-label" style="font-size:1rem">
+                <input type="checkbox" id="v-tiene-novedad" />
+                Tiene novedad
+              </label>
+              <div id="v-novedad-detalle" class="hidden" style="margin-top:.5rem">
+                <select id="v-tipo-novedad" class="form-control" style="margin-bottom:.5rem">
+                  <option value="">Tipo de novedad...</option>
+                  <option value="canastillas_faltantes">Canastillas faltantes</option>
+                  <option value="sticker_incorrecto">Sticker de zona incorrecto</option>
+                  <option value="tipo_incorrecto">Tipo de canastilla incorrecto</option>
+                  <option value="zona_equivocada">Zona equivocada</option>
+                  <option value="otra">Otra</option>
+                </select>
+                <textarea id="v-desc-novedad" class="form-control" rows="2"
+                  placeholder="Descripción de la novedad..."></textarea>
+              </div>
+            </div>
+            ` : ''}
+
+            ${!yaLiberada ? `
+            <div style="display:flex;gap:.75rem;margin-top:1.25rem">
+              <button type="button" id="btn-v-liberar"
+                class="btn btn-success" style="flex:1" disabled>
+                ✓ Liberar zona
+              </button>
+              <button type="button" id="btn-v-novedad"
+                class="btn btn-warning" style="flex:1">
+                ⚠️ Guardar con novedad
+              </button>
+            </div>
+            ` : `<p style="color:var(--success);font-weight:700;text-align:center;padding:1rem">
+              ✓ Zona liberada
+            </p>`}
+          </form>`;
+      },
+      null  // sin onSubmit automático — manejamos los botones manualmente
+    );
+
+    // Bindear después de que el drawer renderice
+    setTimeout(() => _bindVerificacionDrawer(prog, verif), 100);
+  }
+
+  function _bindVerificacionDrawer(prog, verif) {
+    const conteoInput  = document.getElementById('v-conteo');
+    const difPreview   = document.getElementById('v-dif-preview');
+    const checkSust    = document.getElementById('v-es-sustitucion');
+    const sustDetalle  = document.getElementById('v-sustitucion-detalle');
+    const checkNov     = document.getElementById('v-tiene-novedad');
+    const novDetalle   = document.getElementById('v-novedad-detalle');
+    const btnLiberar   = document.getElementById('btn-v-liberar');
+    const btnNovedad   = document.getElementById('btn-v-novedad');
+
+    // Preview diferencia en tiempo real
+    function actualizarPreview() {
+      if (!conteoInput || !difPreview) return;
+      const v   = parseInt(conteoInput.value, 10);
+      if (isNaN(v)) { difPreview.innerHTML = ''; return; }
+      const dif = v - prog.cantidad_programada;
+      const ok  = dif === 0;
+      difPreview.innerHTML = `
+        <div style="padding:.625rem 1rem;border-radius:var(--radius-sm);
+          background:${ok ? 'var(--success-light)' : 'var(--danger-light)'};
+          border:1px solid ${ok ? '#A7F3D0' : '#FECACA'};
+          font-weight:700;font-size:1rem;color:${ok ? 'var(--success)' : 'var(--danger)'}">
+          ${ok ? '✓ Cuadra con lo programado' : `Diferencia: ${dif > 0 ? '+' : ''}${dif}`}
+        </div>`;
+      if (btnLiberar) btnLiberar.disabled = dif !== 0 && !(checkSust?.checked);
+    }
+
+    conteoInput?.addEventListener('input', actualizarPreview);
+    actualizarPreview();
+
+    // Sustitución
+    checkSust?.addEventListener('change', () => {
+      sustDetalle?.classList.toggle('hidden', !checkSust.checked);
+      actualizarPreview();
+    });
+
+    // Novedad
+    checkNov?.addEventListener('change', () => {
+      novDetalle?.classList.toggle('hidden', !checkNov.checked);
+    });
+
+    // Liberar
+    btnLiberar?.addEventListener('click', async () => {
+      await _guardarYLiberar(prog, false);
+    });
+
+    // Guardar con novedad
+    btnNovedad?.addEventListener('click', async () => {
+      await _guardarYLiberar(prog, true);
+    });
+  }
+
+  async function _guardarYLiberar(prog, conNovedad) {
+    const conteoInput = document.getElementById('v-conteo');
+    const conteo = parseInt(conteoInput?.value, 10);
+    if (isNaN(conteo) || conteo < 0) {
+      UI.toast('Ingresa la cantidad contada', 'error');
+      return;
+    }
+
+    const checkSust   = document.getElementById('v-es-sustitucion');
+    const cantSust    = parseInt(document.getElementById('v-cant-sust')?.value || '0', 10) || 0;
+    const checkNov    = document.getElementById('v-tiene-novedad');
+    const tipoNov     = document.getElementById('v-tipo-novedad')?.value || '';
+    const descNov     = document.getElementById('v-desc-novedad')?.value.trim() || '';
+
+    if (conNovedad && checkNov?.checked && !tipoNov) {
+      UI.toast('Selecciona el tipo de novedad', 'error');
+      return;
+    }
+
+    const tipo = _tipos[prog.tipo_id] || {};
+
+    UI.setLoading(true);
+    try {
+      // Guardar verificación
+      await DB_PROG.guardarVerificacion({
+        programacion_id:     prog.id,
+        conteo_grandes:      tipo.id === 'grande'  ? conteo : 0,
+        conteo_medianas:     tipo.id === 'mediana' ? conteo : 0,
+        conteo_pequenas:     tipo.id === 'pequena' ? conteo : 0,
+        tiene_novedad:       conNovedad && (checkNov?.checked || false),
+        tipo_novedad:        tipoNov || null,
+        descripcion_novedad: descNov || null,
+        es_sustitucion:      checkSust?.checked || false,
+        cant_sustitucion:    cantSust,
+      });
+
+      // Actualizar estado de la zona
+      if (conNovedad) {
+        await DB_PROG.marcarConNovedad(prog.id);
+        UI.toast(`Zona ${prog.zona} guardada con novedad`, 'info');
+      } else {
+        await DB_PROG.liberarZona(prog.id);
+        UI.toast(`✓ Zona ${prog.zona} liberada`, 'success');
+      }
+
+      UI.closeDrawer();
+      await _renderZonas();
+
+    } catch (err) {
+      UI.toast('Error: ' + err.message, 'error');
+    }
+    UI.setLoading(false);
+  }
+
+  // ─── Helpers ───────────────────────────────────────────────────────────────
+
+  function _fmtFecha(d) {
+    if (!d) return '—';
+    const [y, m, day] = String(d).split('T')[0].split('-');
+    return `${day}/${m}/${y}`;
+  }
+
+  return { render, abrirVerificacion };
+})();

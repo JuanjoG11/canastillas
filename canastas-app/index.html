@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -11,24 +11,24 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <link rel="stylesheet" href="css/style.css?v=6" />
-  <title>Canastillas · TYM</title>
+  <title>Canastillas Â· TYM</title>
 </head>
 <body>
 
-<!-- ═══════════════════════ LOGIN ═══════════════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• LOGIN â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="login-screen">
   <div class="login-card">
     <div class="login-logo">
-      <div class="logo-mark">🧺</div>
+      <div class="logo-mark">ðŸ§º</div>
       <h1>Control de Canastillas</h1>
       <p>TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</p>
     </div>
     <div id="login-error" class="login-error hidden"></div>
     <form id="login-form" novalidate>
       <div class="form-group">
-        <label for="login-cedula">Cédula</label>
+        <label for="login-cedula">CÃ©dula</label>
         <input id="login-cedula" class="form-control form-control-lg" type="text"
-          placeholder="Número de cédula" autocomplete="username"
+          placeholder="NÃºmero de cÃ©dula" autocomplete="username"
           inputmode="numeric" pattern="[0-9]*" required />
       </div>
       <div class="form-group" style="margin-bottom:1.5rem">
@@ -42,18 +42,18 @@
       </button>
     </form>
     <p class="text-muted text-sm" style="text-align:center;margin-top:1.5rem">
-      Versión 1.0 · Solo tablet de bodega
+      VersiÃ³n 1.0 Â· Solo tablet de bodega
     </p>
   </div>
 </div>
 
-<!-- ═══════════════════════ APP ══════════════════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• APP â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="app-screen" class="hidden">
 
   <!-- Topbar -->
   <header class="topbar">
     <div class="topbar-brand">
-      <span class="brand-emoji">🧺</span>
+      <span class="brand-emoji">ðŸ§º</span>
       <span class="brand-name">Canastillas</span>
     </div>
     <div class="topbar-right">
@@ -64,146 +64,142 @@
           <span class="user-roles" id="current-roles"></span>
         </div>
       </div>
-      <button id="logout-btn" class="btn-logout" title="Cerrar sesión">Salir</button>
+      <button id="logout-btn" class="btn-logout" title="Cerrar sesiÃ³n">Salir</button>
     </div>
   </header>
 
   <div class="app-body">
 
-    <!-- ══════════════ SIDEBAR ══════════════ -->
+    <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• SIDEBAR â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
     <nav class="sidebar" id="sidebar">
-      <!-- Generado dinámicamente por app.js según roles -->
+      <!-- Generado dinÃ¡micamente por app.js segÃºn roles -->
     </nav>
 
-    <!-- ══════════════ MAIN CONTENT ══════════════ -->
+    <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• MAIN CONTENT â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
     <main class="main-content">
 
-      <!-- ─────────── DASHBOARD ─────────── -->
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ DASHBOARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
       <section id="section-dashboard" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📊</span>Dashboard</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ“Š</span>Dashboard</h2>
         </div>
         <div id="dashboard-body"></div>
       </section>
 
-      <!-- ─────────── IMPORTAR PROGRAMACIÓN ─────────── -->
-      <section id="section-importar-programacion" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ IMPORTAR PROGRAMACIÃ“N â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-importar-programacion" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📂</span>Importar programación</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ“‚</span>Importar programaciÃ³n</h2>
         </div>
         <div class="card" style="max-width:640px">
-          <div class="card-title">Separación Amigable · Excel</div>
+          <div class="card-title">SeparaciÃ³n Amigable Â· Excel</div>
           <p class="text-muted text-sm mb-2">
-            Sube la hoja <strong>INFORMACION</strong> del Excel de Separación Amigable.
-            La app leerá las columnas <code>batch</code>, <code>CAJA_REAL</code>,
+            Sube la hoja <strong>INFORMACION</strong> del Excel de SeparaciÃ³n Amigable.
+            La app leerÃ¡ las columnas <code>batch</code>, <code>CAJA_REAL</code>,
             <code>NRO_PEDIDO</code>, <code>DOCUMENTO</code>, <code>NOMBRE_CLIENTE</code>,
             <code>FECHA_PICKING</code> y <code>ESTADO_CAJA</code>.
           </p>
           <div class="form-group">
-            <label>Fecha de operación</label>
+            <label>Fecha de operaciÃ³n</label>
             <input id="imp-fecha-operacion" class="form-control" type="date" />
-            <small class="text-muted">Por defecto: mañana. Editable antes de confirmar.</small>
+            <small class="text-muted">Por defecto: maÃ±ana. Editable antes de confirmar.</small>
           </div>
           <div class="file-drop-zone" id="imp-drop-zone" onclick="document.getElementById('imp-file').click()">
-            <div class="file-drop-icon">📂</div>
+            <div class="file-drop-icon">ðŸ“‚</div>
             <div class="file-drop-label">Toca para seleccionar el archivo .xlsx</div>
-            <div class="file-drop-hint" id="imp-file-name">Ningún archivo seleccionado</div>
+            <div class="file-drop-hint" id="imp-file-name">NingÃºn archivo seleccionado</div>
           </div>
           <input id="imp-file" type="file" accept=".xlsx,.xls" class="hidden" />
           <div id="imp-preview" class="hidden" style="margin-top:1rem"></div>
           <div style="margin-top:1rem;display:flex;gap:.75rem;flex-wrap:wrap">
             <button id="btn-imp-procesar" class="btn btn-primary" disabled>
-              📊 Procesar archivo
+              ðŸ“Š Procesar archivo
             </button>
             <button id="btn-imp-confirmar" class="btn btn-success hidden">
-              ✓ Confirmar y guardar
+              âœ“ Confirmar y guardar
             </button>
             <button id="btn-imp-cancelar" class="btn btn-secondary hidden">
-              ✕ Cancelar
+              âœ• Cancelar
             </button>
           </div>
         </div>
         <div class="card" style="max-width:640px;margin-top:1rem">
-          <div class="card-title">Tabla zona → tipo de canastilla</div>
+          <div class="card-title">Tabla zona â†’ tipo de canastilla</div>
           <p class="text-muted text-sm mb-2">
-            Cada zona tiene un tipo asignado. La app lo lee automáticamente al importar.
-            El administrador puede cambiarlo aquí.
+            Cada zona tiene un tipo asignado. La app lo lee automÃ¡ticamente al importar.
+            El administrador puede cambiarlo aquÃ­.
           </p>
           <div id="zona-tipo-tabla"></div>
         </div>
       </section>
 
-      <!-- ─────────── TABLERO DE ZONAS ─────────── -->
-      <section id="section-tablero-zonas" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ TABLERO DE ZONAS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-tablero-zonas" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📍</span>Zonas del día</h2>
-          <div id="tablero-fecha-label" class="badge badge-blue"></div>
+          <h2 class="section-title"><span class="section-icon">ðŸ“</span>Zonas del dÃ­a</h2>
         </div>
-        <!-- Resumen estados -->
-        <div class="kpi-row" id="tablero-resumen-kpi" style="margin-bottom:1rem"></div>
-        <!-- Lista de zonas con estado -->
-        <div id="tablero-zonas-lista"></div>
+        <div id="tablero-body"></div>
       </section>
 
-      <!-- ─────────── CARGUE ─────────── -->
-      <section id="section-cargue" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ CARGUE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-cargue" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">🚛</span>Cargue al vehículo</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸš›</span>Cargue al vehÃ­culo</h2>
           <button id="btn-nuevo-cargue" class="btn btn-primary btn-sm">+ Nuevo cargue</button>
         </div>
         <div id="cargue-lista"></div>
       </section>
 
-      <!-- ─────────── RECIBO Y CUADRE ─────────── -->
-      <section id="section-recibo-cuadre" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ RECIBO Y CUADRE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-recibo-cuadre" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📥</span>Recibo y cuadre</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ“¥</span>Recibo y cuadre</h2>
         </div>
         <div id="recibo-cuadre-lista"></div>
       </section>
 
-      <!-- ─────────── FALTANTES ─────────── -->
-      <section id="section-faltantes" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ FALTANTES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-faltantes" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">⚠️</span>Faltantes y disputas</h2>
+          <h2 class="section-title"><span class="section-icon">âš ï¸</span>Faltantes y disputas</h2>
         </div>
         <div id="faltantes-lista"></div>
       </section>
 
-      <!-- ─────────── MULA ALPINA ─────────── -->
-      <section id="section-mula-alpina" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ MULA ALPINA â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-mula-alpina" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">🏭</span>Mula Alpina</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ­</span>Mula Alpina</h2>
           <button id="btn-nueva-mula" class="btn btn-primary btn-sm">+ Registrar mula</button>
         </div>
         <div id="mula-lista"></div>
       </section>
 
-      <!-- ─────────── CLIENTES ─────────── -->
-      <section id="section-clientes" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ CLIENTES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-clientes" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">🏢</span>Clientes</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ¢</span>Clientes</h2>
           <button id="btn-nuevo-cliente" class="btn btn-primary btn-sm">+ Nuevo cliente</button>
         </div>
         <div class="form-group mb-2" style="max-width:420px">
           <input id="search-clientes-input" class="form-control" type="text"
-            placeholder="🔍 Buscar cliente..." autocomplete="off" />
+            placeholder="ðŸ” Buscar cliente..." autocomplete="off" />
         </div>
         <div id="clientes-lista"></div>
       </section>
 
-      <!-- ─────────── NÓMINA ─────────── -->
-      <section id="section-nomina" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ NÃ“MINA â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-nomina" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">💰</span>Nómina · Faltantes por quincena</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ’°</span>NÃ³mina Â· Faltantes por quincena</h2>
         </div>
         <div id="nomina-body"></div>
       </section>
 
-      <!-- ─────────── MIS ACTAS ─────────── -->
-      <section id="section-mis-actas" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ MIS ACTAS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-mis-actas" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📋</span>Mis actas</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ“‹</span>Mis actas</h2>
         </div>
         <p class="text-muted text-sm mb-2">
           Actas firmadas por ti y faltantes que se te hayan atribuido.
@@ -211,57 +207,57 @@
         <div id="mis-actas-lista"></div>
       </section>
 
-      <!-- ─────────── INFORMES ─────────── -->
-      <section id="section-informes" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ INFORMES â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-informes" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">📈</span>Informes</h2>
+          <h2 class="section-title"><span class="section-icon">ðŸ“ˆ</span>Informes</h2>
         </div>
         <div class="dash-grid-2">
           <button class="report-card" data-report="inventario-total">
-            <span class="report-icon">📦</span>
+            <span class="report-icon">ðŸ“¦</span>
             <span class="report-label">Inventario total</span>
-            <span class="report-desc">Bodega · vehículos · clientes · cobrados</span>
+            <span class="report-desc">Bodega Â· vehÃ­culos Â· clientes Â· cobrados</span>
           </button>
           <button class="report-card" data-report="saldo-alpina">
-            <span class="report-icon">🏭</span>
+            <span class="report-icon">ðŸ­</span>
             <span class="report-label">Saldo con Alpina</span>
             <span class="report-desc">Recibidas, devueltas y saldo pendiente</span>
           </button>
           <button class="report-card" data-report="faltantes-auxiliar">
-            <span class="report-icon">⚠️</span>
+            <span class="report-icon">âš ï¸</span>
             <span class="report-label">Faltantes por auxiliar</span>
             <span class="report-desc">Cantidad y valor por quincena</span>
           </button>
           <button class="report-card" data-report="kardex-cliente">
-            <span class="report-icon">🏢</span>
+            <span class="report-icon">ðŸ¢</span>
             <span class="report-label">Kardex por cliente</span>
             <span class="report-desc">Saldo y movimientos de cada cliente</span>
           </button>
           <button class="report-card" data-report="cumplimiento-dia">
-            <span class="report-icon">✅</span>
-            <span class="report-label">Cumplimiento del día</span>
+            <span class="report-icon">âœ…</span>
+            <span class="report-label">Cumplimiento del dÃ­a</span>
             <span class="report-desc">Zonas programadas, liberadas y cerradas</span>
           </button>
         </div>
         <div id="informe-resultado" class="hidden" style="margin-top:1.25rem"></div>
       </section>
 
-      <!-- ─────────── CONFIGURACIÓN ─────────── -->
-      <section id="section-configuracion" class="section hidden">
+      <!-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ CONFIGURACIÃ“N â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+      <section id="section-configuracion" class="section">
         <div class="section-header">
-          <h2 class="section-title"><span class="section-icon">⚙️</span>Configuración</h2>
+          <h2 class="section-title"><span class="section-icon">âš™ï¸</span>ConfiguraciÃ³n</h2>
         </div>
 
         <div class="config-tabs" id="config-tabs">
-          <button class="config-tab active" data-tab="usuarios">👥 Usuarios</button>
-          <button class="config-tab" data-tab="valores">💲 Valores</button>
-          <button class="config-tab" data-tab="zonas">📍 Zonas</button>
-          <button class="config-tab" data-tab="vehiculos">🚛 Vehículos</button>
-          <button class="config-tab" data-tab="textos">📝 Textos de actas</button>
-          <button class="config-tab" data-tab="parametros">🔧 Parámetros</button>
+          <button class="config-tab active" data-tab="usuarios">ðŸ‘¥ Usuarios</button>
+          <button class="config-tab" data-tab="valores">ðŸ’² Valores</button>
+          <button class="config-tab" data-tab="zonas">ðŸ“ Zonas</button>
+          <button class="config-tab" data-tab="vehiculos">ðŸš› VehÃ­culos</button>
+          <button class="config-tab" data-tab="textos">ðŸ“ Textos de actas</button>
+          <button class="config-tab" data-tab="parametros">ðŸ”§ ParÃ¡metros</button>
         </div>
 
-        <!-- ── Pestaña Usuarios ── -->
+        <!-- â”€â”€ PestaÃ±a Usuarios â”€â”€ -->
         <div id="config-tab-usuarios" class="config-panel">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
             <h3 style="margin:0;font-size:1rem;font-weight:700">Usuarios del sistema</h3>
@@ -272,7 +268,7 @@
               <thead>
                 <tr>
                   <th>Nombre</th>
-                  <th>Cédula</th>
+                  <th>CÃ©dula</th>
                   <th>Cargo</th>
                   <th>Roles</th>
                   <th style="text-align:center">Estado</th>
@@ -286,7 +282,7 @@
           </div>
         </div>
 
-        <!-- ── Pestaña Valores ── -->
+        <!-- â”€â”€ PestaÃ±a Valores â”€â”€ -->
         <div id="config-tab-valores" class="config-panel hidden">
           <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Valores de cobro por tipo</h3>
           <div id="valores-lista" style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem"></div>
@@ -294,7 +290,7 @@
             <div class="card-title">Actualizar valor</div>
             <p class="text-muted text-sm mb-2">
               Al actualizar se cierra el valor actual y se crea uno nuevo con la fecha vigente.
-              Las actas firmadas conservan el valor que tenían.
+              Las actas firmadas conservan el valor que tenÃ­an.
             </p>
             <form id="form-nuevo-valor" novalidate>
               <div class="form-group">
@@ -302,7 +298,7 @@
                 <select id="val-tipo" class="form-control">
                   <option value="grande">Grande (Alpina)</option>
                   <option value="mediana">Mediana (Alpina)</option>
-                  <option value="pequena">Pequeña (TYM)</option>
+                  <option value="pequena">PequeÃ±a (TYM)</option>
                 </select>
               </div>
               <div class="form-group">
@@ -323,33 +319,33 @@
           </div>
         </div>
 
-        <!-- ── Pestaña Zonas ── -->
+        <!-- â”€â”€ PestaÃ±a Zonas â”€â”€ -->
         <div id="config-tab-zonas" class="config-panel hidden">
-          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Tabla zona → tipo de canastilla</h3>
+          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Tabla zona â†’ tipo de canastilla</h3>
           <p class="text-muted text-sm mb-2">
-            Asigna el tipo por defecto de cada zona. Se aplica al importar la programación.
+            Asigna el tipo por defecto de cada zona. Se aplica al importar la programaciÃ³n.
           </p>
           <div id="zonas-config-lista"></div>
         </div>
 
-        <!-- ── Pestaña Vehículos ── -->
+        <!-- â”€â”€ PestaÃ±a VehÃ­culos â”€â”€ -->
         <div id="config-tab-vehiculos" class="config-panel hidden">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem">
-            <h3 style="margin:0;font-size:1rem;font-weight:700">Vehículos</h3>
-            <button id="btn-nuevo-vehiculo" class="btn btn-primary btn-sm">+ Nuevo vehículo</button>
+            <h3 style="margin:0;font-size:1rem;font-weight:700">VehÃ­culos</h3>
+            <button id="btn-nuevo-vehiculo" class="btn btn-primary btn-sm">+ Nuevo vehÃ­culo</button>
           </div>
           <div id="vehiculos-lista"></div>
         </div>
 
-        <!-- ── Pestaña Textos de actas ── -->
+        <!-- â”€â”€ PestaÃ±a Textos de actas â”€â”€ -->
         <div id="config-tab-textos" class="config-panel hidden">
           <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Textos de actas</h3>
           <p class="text-muted text-sm mb-2">
             Estos textos se imprimen en las actas firmadas. Validar con el Asesor Externo
-            de Gestión Humana antes de producción. Usa <code>[nombre]</code>,
+            de GestiÃ³n Humana antes de producciÃ³n. Usa <code>[nombre]</code>,
             <code>[numero]</code>, <code>[placa]</code>, <code>[zonas]</code>,
             <code>[fecha]</code>, <code>[hora]</code>, <code>[X]</code>,
-            <code>[valor]</code> como marcadores de posición.
+            <code>[valor]</code> como marcadores de posiciÃ³n.
           </p>
           <form id="form-textos-actas" novalidate>
             <div class="form-group">
@@ -366,23 +362,23 @@
           </form>
         </div>
 
-        <!-- ── Pestaña Parámetros ── -->
+        <!-- â”€â”€ PestaÃ±a ParÃ¡metros â”€â”€ -->
         <div id="config-tab-parametros" class="config-panel hidden">
-          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">Parámetros generales</h3>
+          <h3 style="margin:0 0 1rem;font-size:1rem;font-weight:700">ParÃ¡metros generales</h3>
           <form id="form-parametros" novalidate style="max-width:480px">
             <div class="form-group">
-              <label>Hora límite de importación (alerta)</label>
+              <label>Hora lÃ­mite de importaciÃ³n (alerta)</label>
               <input id="param-hora-alerta" class="form-control" type="time" />
-              <small class="text-muted">Si a esta hora no hay programación, se alerta al facturador y al despachador.</small>
+              <small class="text-muted">Si a esta hora no hay programaciÃ³n, se alerta al facturador y al despachador.</small>
             </div>
             <div class="form-group">
               <label>Reparto de faltante entre dos auxiliares</label>
               <select id="param-reparto" class="form-control">
-                <option value="50/50">50 / 50 — partes iguales</option>
+                <option value="50/50">50 / 50 â€” partes iguales</option>
                 <option value="proporcional">Proporcional a las zonas de cada uno</option>
               </select>
             </div>
-            <button type="submit" class="btn btn-primary">Guardar parámetros</button>
+            <button type="submit" class="btn btn-primary">Guardar parÃ¡metros</button>
           </form>
         </div>
 
@@ -391,25 +387,25 @@
     </main>
   </div>
 
-  <!-- ══════════════ BOTTOM NAV (mobile) ══════════════ -->
+  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• BOTTOM NAV (mobile) â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
   <nav class="bottom-nav" id="bottom-nav">
-    <!-- Generado dinámicamente igual que el sidebar -->
+    <!-- Generado dinÃ¡micamente igual que el sidebar -->
   </nav>
 
 </div><!-- /#app-screen -->
 
-<!-- ══════════════ DRAWER ══════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• DRAWER â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="drawer-overlay" class="hidden">
   <div id="drawer-panel">
     <div class="drawer-header">
-      <span class="drawer-title" id="drawer-title">—</span>
-      <button class="drawer-close" id="drawer-close" aria-label="Cerrar">✕</button>
+      <span class="drawer-title" id="drawer-title">â€”</span>
+      <button class="drawer-close" id="drawer-close" aria-label="Cerrar">âœ•</button>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </div>
 </div>
 
-<!-- ══════════════ MODAL ══════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• MODAL â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="modal-overlay" class="modal-overlay hidden">
   <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-title" id="modal-title"></div>
@@ -421,22 +417,25 @@
   </div>
 </div>
 
-<!-- ══════════════ TOASTS ══════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• TOASTS â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="toast-container" aria-live="polite"></div>
 
-<!-- ══════════════ SPINNER ══════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• SPINNER â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="global-spinner" class="hidden">
   <div class="spinner-ring"></div>
 </div>
 
-<!-- ══════════════ SCRIPTS ══════════════ -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â• SCRIPTS â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="js/auth.js?v=6"></script>
 <script src="js/db.js?v=6"></script>
+<script src="js/db-programacion.js?v=6"></script>
 <script src="js/firma.js?v=6"></script>
 <script src="js/ui.js?v=6"></script>
 <script src="js/ui-config.js?v=6"></script>
+<script src="js/ui-tablero.js?v=6"></script>
 <script src="js/app.js?v=6"></script>
 
 </body>
 </html>
+

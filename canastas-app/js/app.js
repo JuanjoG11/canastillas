@@ -190,6 +190,7 @@ const APP = (() => {
       if (seccion === 'dashboard')               await _renderDashboard();
       if (seccion === 'configuracion')           await UI_CONFIG.init();
       if (seccion === 'importar-programacion')   await _renderImportarProgramacion();
+      if (seccion === 'tablero-zonas')           await UI_TABLERO.render();
     } catch (err) {
       console.error('navigateTo error:', err);
       UI.toast('Error al cargar la sección', 'error');
