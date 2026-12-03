@@ -191,6 +191,14 @@ const APP = (() => {
       if (seccion === 'configuracion')           await UI_CONFIG.init();
       if (seccion === 'importar-programacion')   await _renderImportarProgramacion();
       if (seccion === 'tablero-zonas')           await UI_TABLERO.render();
+      if (seccion === 'cargue')                  await UI_CARGUE.render();
+      if (seccion === 'recibo-cuadre')           await UI_CUADRE.render();
+      if (seccion === 'faltantes')               await UI_FALTANTES.renderFaltantes();
+      if (seccion === 'mula-alpina')             await UI_MULA.render();
+      if (seccion === 'clientes')                await UI_CLIENTES.render();
+      if (seccion === 'nomina')                  await UI_FALTANTES.renderNomina();
+      if (seccion === 'informes')                await UI_INFORMES.render();
+      if (seccion === 'mis-actas')               await _renderMisActas();
     } catch (err) {
       console.error('navigateTo error:', err);
       UI.toast('Error al cargar la sección', 'error');
@@ -614,6 +622,80 @@ const APP = (() => {
     // Intentar parsear como fecha
     const d = new Date(s);
     return isNaN(d.getTime()) ? null : d.toISOString().split('T')[0];
+  }
+
+  // ═══════════════════════════════════════════════════════
+  // MIS ACTAS
+  // ═══════════════════════════════════════════════════════
+
+  async function _renderMisActas() {
+    const bodyEl = document.getElementById('mis-actas-lista');
+    if (!bodyEl) return;
+    UI.setLoading(true);
+    try {
+      const userId    = AUTH.getCurrentUserId();
+      const [faltantes, despachos, usuarios] = await Promise.all([
+        DB_CARGUE.getFaltantesPorAuxiliar(userId),
+        DB_CARGUE.getDespachos(),
+        DB.getUsuarios(),
+      ]);
+      const misDespachos = despachos.filter(d =>
+        d.aux_entrega_1_id === userId || d.aux_entrega_2_id === userId
+      );
+
+      let html = '';
+
+      if (!misDespachos.length && !faltantes.length) {
+        html = `<div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">Sin actas registradas</div>
+        </div>`;
+      } else {
+        if (misDespachos.length) {
+          html += `<h3 style="margin-bottom:.75rem;font-size:1rem;font-weight:700">Mis despachos</h3>`;
+          html += misDespachos.map(d => {
+            const badge = {
+              en_ruta:               '<span class="badge badge-orange">En ruta</span>',
+              cerrado_sin_novedad:   '<span class="badge badge-green">Sin novedad</span>',
+              cerrado_con_faltante:  '<span class="badge badge-red">Con faltante</span>',
+              en_disputa:            '<span class="badge badge-orange">En disputa</span>',
+            }[d.estado] || d.estado;
+            return `<div class="card" style="margin-bottom:.75rem">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+                <div>
+                  <div style="font-weight:700">${UI.escapeHtml(d.vehiculo_placa)}</div>
+                  <div class="text-muted text-sm">${new Date(d.created_at).toLocaleDateString('es-CO')}</div>
+                </div>
+                ${badge}
+              </div>
+            </div>`;
+          }).join('');
+        }
+
+        if (faltantes.length) {
+          const tipos = await DB.getTipos();
+          const tipoMap = {};
+          tipos.forEach(t => { tipoMap[t.id] = t; });
+          html += `<h3 style="margin:1rem 0 .75rem;font-size:1rem;font-weight:700;color:var(--danger)">Mis faltantes</h3>`;
+          html += `<div class="table-wrapper"><table class="data-table" style="font-size:.85rem">
+            <thead><tr>
+              <th>Tipo</th><th style="text-align:right">Cant.</th>
+              <th style="text-align:right">Valor</th><th>Estado</th>
+            </tr></thead>
+            <tbody>${faltantes.map(f => `<tr>
+              <td>${UI.escapeHtml(tipoMap[f.tipo_id]?.nombre || f.tipo_id)}</td>
+              <td style="text-align:right">${f.cantidad}</td>
+              <td style="text-align:right;color:var(--danger);font-weight:700">$${Number(f.valor_total).toLocaleString('es-CO')}</td>
+              <td><span class="badge ${f.estado === 'descontado' ? 'badge-gray' : f.estado === 'aprobado' ? 'badge-green' : 'badge-orange'}">${f.estado}</span></td>
+            </tr>`).join('')}</tbody>
+          </table></div>`;
+        }
+      }
+      bodyEl.innerHTML = html;
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>${UI.escapeHtml(err.message)}</div></div>`;
+    }
+    UI.setLoading(false);
   }
 
   // ═══════════════════════════════════════════════════════
