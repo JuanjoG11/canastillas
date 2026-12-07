@@ -167,11 +167,12 @@ const UI_CARGUE = (() => {
       const zonas = [];
       for (const cb of zonasChecked) {
         const id       = cb.value;
+        const tipoId   = cb.dataset.tipo;
         const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
         const aj       = ajustes[id] || {};
         const red      = Math.max(0, parseInt(aj.reduccion || '0', 10) || 0);
         const bajas    = Math.max(0, parseInt(aj.bajas     || '0', 10) || 0);
-        const neg      = Math.max(0, parseInt(aj.neg_leche || '0', 10) || 0);
+        const neg      = tipoId === 'grande' ? Math.max(0, parseInt(aj.neg_leche || '0', 10) || 0) : 0;
         const cantFin  = cantLib - red - bajas - neg;
 
         if (cantFin < 0) {
@@ -182,14 +183,13 @@ const UI_CARGUE = (() => {
         zonas.push({
           programacionId:     id,
           zona:               cb.dataset.zona,
-          tipo_id:            cb.dataset.tipo,
+          tipo_id:            tipoId,
           cantidad:           cantFin,
           cantidad_liberada:  cantLib,
           cantidad_reduccion: red,
           cantidad_bajas:     bajas,
           cantidad_neg_leche: neg,
           cantidad_final:     cantFin,
-          documento_soporte:  (aj.documento_soporte || '').trim() || null,
         });
       }
 
@@ -217,13 +217,15 @@ const UI_CARGUE = (() => {
             Ajustes antes de despachar (opcional)
           </div>
           ${checked.map(cb => {
-            const id      = cb.value;
-            const zona    = cb.dataset.zona;
-            const tipoId  = cb.dataset.tipo;
-            const cantLib = parseInt(cb.dataset.cantidad, 10) || 0;
-            const aj      = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0, documento_soporte: '' };
-            const cantFin = cantLib - (aj.reduccion || 0) - (aj.bajas || 0) - (aj.neg_leche || 0);
-            const tNombre = tipoMap[tipoId]?.nombre || tipoId;
+            const id       = cb.value;
+            const zona     = cb.dataset.zona;
+            const tipoId   = cb.dataset.tipo;
+            const esGrande = tipoId === 'grande';
+            const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
+            const aj       = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0 };
+            const negVal   = esGrande ? (aj.neg_leche || 0) : 0;
+            const cantFin  = cantLib - (aj.reduccion || 0) - (aj.bajas || 0) - negVal;
+            const tNombre  = tipoMap[tipoId]?.nombre || tipoId;
 
             return `
               <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:.625rem;background:var(--gray-50,#f8fafc)">
@@ -234,58 +236,48 @@ const UI_CARGUE = (() => {
                     <strong id="c-final-${UI.escapeHtml(id)}" style="color:${cantFin < 0 ? 'var(--danger)' : 'var(--brand)'}">${cantFin}</strong>
                   </span>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.5rem">
+                <div style="display:grid;grid-template-columns:repeat(${esGrande ? 3 : 2},1fr);gap:.5rem">
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Reducción</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="reduccion"
+                      data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="reduccion"
                       value="${aj.reduccion || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
                   </div>
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Bajas</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="bajas"
+                      data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="bajas"
                       value="${aj.bajas || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
                   </div>
+                  ${esGrande ? `
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Neg. leche</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="neg_leche"
+                      data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="neg_leche"
                       value="${aj.neg_leche || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
-                  </div>
+                  </div>` : ''}
                 </div>
-                <input type="text" class="form-control c-ajuste-doc"
-                  data-id="${UI.escapeHtml(id)}"
-                  placeholder="Documento / soporte de novedad (opcional)"
-                  value="${UI.escapeHtml(aj.documento_soporte || '')}"
-                  style="padding:.35rem .5rem;font-size:.8rem" />
+                ${!esGrande ? `<div style="font-size:.72rem;color:var(--gray-500);margin-top:.35rem">Neg. leche solo aplica en cubeta grande.</div>` : ''}
               </div>`;
           }).join('')}
         </div>`;
 
       cont.querySelectorAll('.c-ajuste-num').forEach(inp => {
         inp.addEventListener('input', () => {
-          const id      = inp.dataset.id;
-          const cantLib = parseInt(inp.dataset.lib, 10) || 0;
-          const field   = inp.dataset.field;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, documento_soporte: '' };
+          const id       = inp.dataset.id;
+          const esGrande = inp.dataset.tipo === 'grande';
+          const cantLib  = parseInt(inp.dataset.lib, 10) || 0;
+          const field    = inp.dataset.field;
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0 };
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
 
           const aj = ajustes[id];
-          const fin = cantLib - aj.reduccion - aj.bajas - aj.neg_leche;
+          const fin = cantLib - aj.reduccion - aj.bajas - (esGrande ? aj.neg_leche : 0);
           const finEl = document.getElementById(`c-final-${id}`);
           if (finEl) {
             finEl.textContent = fin;
             finEl.style.color = fin < 0 ? 'var(--danger)' : 'var(--brand)';
           }
-        });
-      });
-
-      cont.querySelectorAll('.c-ajuste-doc').forEach(inp => {
-        inp.addEventListener('input', () => {
-          const id = inp.dataset.id;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, documento_soporte: '' };
-          ajustes[id].documento_soporte = inp.value;
         });
       });
     }
@@ -321,7 +313,6 @@ const UI_CARGUE = (() => {
           cantidad_bajas:     z.cantidad_bajas     ?? 0,
           cantidad_neg_leche: z.cantidad_neg_leche ?? 0,
           cantidad_final:     z.cantidad_final     ?? z.cantidad,
-          documento_soporte:  z.documento_soporte  || null,
         });
         await DB_PROG.actualizarEstadoZona(z.programacionId, 'cargada');
       }
