@@ -396,25 +396,30 @@ const UI_CUADRE = (() => {
       // Si hay faltante, generar Acta / Documento de descuento
       let actaGenerada = null;
       if (hayFaltante) {
-        const params     = await DB.getParametros().catch(() => null);
         const auxObj     = auxObjMap[despacho.aux_entrega_1_id] || {};
         const fechaHoy   = new Date().toLocaleDateString('es-CO');
-        const cantG      = filas.find(f => f.tipo_id === 'grande')?.faltante  || 0;
-        const cantM      = filas.find(f => f.tipo_id === 'mediana')?.faltante || 0;
-        const cantP      = filas.find(f => f.tipo_id === 'pequena')?.faltante || 0;
         const totalValor = filas.reduce((s, f) => s + f.faltante * (valorMap[f.tipo_id] || 0), 0);
 
-        const plantilla = params?.texto_acta_cuadre ||
-          'En el cierre de la ruta del [fecha], vehículo [placa], se registra un faltante, incluidas las canastillas dañadas, de [X] grandes, [X] medianas y [X] pequeñas, por un valor total de $[valor]. Reconozco este faltante y autorizo a TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. a descontarlo de mi salario en la próxima quincena. [observaciones]';
+        const detalleFalt = _formatearDetalleFaltante(filas, tipos);
+        const placaInfo   = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A')
+          ? ` (vehículo ${despacho.vehiculo_placa})`
+          : '';
+        const obsInfo     = observacion ? ` Observaciones: ${observacion}.` : '';
 
-        let textoFirmado = plantilla
-          .replace('[fecha]', fechaHoy)
-          .replace('[placa]', despacho.vehiculo_placa || 'N/A')
-          .replace('[X]', cantG)
-          .replace('[X]', cantM)
-          .replace('[X]', cantP)
-          .replace('[valor]', totalValor.toLocaleString('es-CO'))
-          .replace(/\[observaciones[^\]]*\]/i, observacion ? `Observaciones: ${observacion}` : '');
+        const textoFirmado =
+          `AUTORIZACIÓN DE DESCUENTO POR NÓMINA\n\n` +
+          `Fecha: ${fechaHoy}\n` +
+          `Señores: TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. · NIT 900.973.932-9 · Gestión Humana\n\n` +
+          `Yo, ${auxObj.nombre || '______________________________'}, mayor de edad, identificado(a) con cédula de ciudadanía N.° ${auxObj.cedula || '______________'}, ` +
+          `vinculado(a) a la empresa en el cargo de ${auxObj.cargo || 'Auxiliar de Entrega'}, autorizo de manera libre, voluntaria, expresa e irrevocable a ` +
+          `TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. para descontar de mi salario la suma indicada abajo, conforme al artículo 149 del Código Sustantivo del Trabajo, ` +
+          `modificado por el artículo 18 de la Ley 1429 de 2010.\n\n` +
+          `Concepto del descuento: Faltante de canastillas${placaInfo}: ${detalleFalt}.${obsInfo}\n` +
+          `Valor total: $${totalValor.toLocaleString('es-CO')}\n` +
+          `Periodicidad: Quincenal\n\n` +
+          `Declaro que conozco y acepto el valor y el origen de la obligación. Entiendo que el descuento no podrá afectar el salario mínimo legal ni la parte de mi salario que la ley declara inembargable.\n` +
+          `Terminación del contrato: si mi contrato de trabajo termina por cualquier causa antes de que la obligación esté pagada, autorizo a la empresa a descontar el saldo pendiente de mi liquidación final de salarios, prestaciones sociales, vacaciones e indemnizaciones, dentro de los límites que permite la ley.\n` +
+          `Firmo esta autorización para este caso específico, en constancia de que la he leído y entendido.`;
 
         actaGenerada = await DB_CARGUE.crearActa({
           tipo_acta:     'cuadre',
@@ -478,24 +483,46 @@ const UI_CUADRE = (() => {
         }
       }
 
-      UI.openDrawer('Documento de descuento', () => `
+      const detalleFaltTxt = _formatearDetalleFaltante(faltRows, tipos);
+      const placaTxt       = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A')
+        ? ` (vehículo ${despacho.vehiculo_placa})`
+        : '';
+      const obsTxt         = cuadre.observacion ? ` · Observaciones: ${cuadre.observacion}` : '';
+
+      UI.openDrawer('Autorización de descuento', () => `
         <div id="doc-descuento-print" style="background:#fff;padding:.5rem">
           <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:.75rem;margin-bottom:1rem">
-            <div style="font-weight:800;font-size:1rem">TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</div>
-            <div class="text-muted text-sm">NIT 900.973.932-9 · Autorización de descuento por faltante</div>
+            <div style="font-weight:800;font-size:1rem">AUTORIZACIÓN DE DESCUENTO POR NÓMINA</div>
+            <div class="text-muted text-sm">TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. · NIT 900.973.932-9</div>
             ${acta ? `<div style="font-family:monospace;font-weight:700;margin-top:.25rem">Consecutivo: ${UI.escapeHtml(acta.consecutivo)}</div>` : ''}
           </div>
 
-          <div style="font-size:.85rem;margin-bottom:1rem;line-height:1.5">
-            <div><strong>Fecha:</strong> ${UI.escapeHtml(fechaTxt)}</div>
-            <div><strong>Auxiliar responsable:</strong> ${UI.escapeHtml(auxEntrega.nombre || '—')} · CC ${UI.escapeHtml(auxEntrega.cedula || '—')}</div>
+          <div style="font-size:.82rem;margin-bottom:.875rem;line-height:1.5">
+            <div><strong>Ciudad y fecha:</strong> ____________________ · ${UI.escapeHtml(fechaTxt)}</div>
+            <div><strong>Señores:</strong> TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. · NIT 900.973.932-9 · Gestión Humana</div>
             <div><strong>Recibió en bodega:</strong> ${UI.escapeHtml(auxRecibo.nombre || '—')}</div>
-            ${despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A' ? `<div><strong>Vehículo:</strong> ${UI.escapeHtml(despacho.vehiculo_placa)}</div>` : ''}
           </div>
 
-          <div class="table-wrapper" style="margin-bottom:1rem">
+          <div style="font-size:.8rem;line-height:1.55;margin-bottom:.875rem;text-align:justify">
+            Yo, <strong>${UI.escapeHtml(auxEntrega.nombre || '______________________________')}</strong>, mayor de edad,
+            identificado(a) con cédula de ciudadanía N.° <strong>${UI.escapeHtml(auxEntrega.cedula || '______________')}</strong>
+            de ______________, y vinculado(a) a la empresa en el cargo de
+            <strong>${UI.escapeHtml(auxEntrega.cargo || 'Auxiliar de Entrega')}</strong>,
+            autorizo de manera libre, voluntaria, expresa e irrevocable a <strong>TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</strong>
+            para descontar de mi salario la suma que se indica abajo. Esta autorización se da conforme al artículo 149 del
+            Código Sustantivo del Trabajo, modificado por el artículo 18 de la Ley 1429 de 2010.
+          </div>
+
+          <div style="padding:.625rem .75rem;background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.8rem;line-height:1.55;margin-bottom:.875rem">
+            <div><strong>Concepto del descuento:</strong> ${UI.escapeHtml(detalleFaltTxt ? `Faltante / daño de canastillas${placaTxt}: ${detalleFaltTxt}${obsTxt}` : `Cierre de ruta${placaTxt}${obsTxt}`)}</div>
+            <div><strong>Valor total:</strong> <strong style="color:var(--danger)">$${totalVal.toLocaleString('es-CO')}</strong> (en letras: ______________________________ pesos m/cte.)</div>
+            <div><strong>Número de cuotas:</strong> ______ &nbsp;·&nbsp; <strong>Valor de cada cuota:</strong> $______________</div>
+            <div><strong>Periodicidad:</strong> ☐ Quincenal &nbsp;☐ Mensual &nbsp;·&nbsp; <strong>Fecha primer descuento:</strong> ______________</div>
+          </div>
+
+          <div class="table-wrapper" style="margin-bottom:.875rem">
             <table class="data-table" style="font-size:.82rem">
-              <thead><tr><th>Tipo</th><th style="text-align:right">Faltante</th><th style="text-align:right">Valor</th></tr></thead>
+              <thead><tr><th>Tipo</th><th style="text-align:right">Faltante / Dañadas</th><th style="text-align:right">Valor</th></tr></thead>
               <tbody>
                 ${faltRows.map(r => {
                   const val = r.faltante * (valorMap[r.tipo_id] || 0);
@@ -513,8 +540,16 @@ const UI_CUADRE = (() => {
             </table>
           </div>
 
-          <div style="padding:.75rem;background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.82rem;line-height:1.55;margin-bottom:1rem">
-            ${UI.escapeHtml(acta?.texto_firmado || 'Autorizo a TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. a descontar de mi salario el valor correspondiente al faltante registrado.')}
+          <div style="font-size:.78rem;line-height:1.5;color:var(--gray-700);margin-bottom:1rem;text-align:justify">
+            <p style="margin:0 0 .4rem">
+              Declaro que conozco y acepto el valor y el origen de la obligación. Entiendo que el descuento no podrá afectar el salario mínimo legal ni la parte de mi salario que la ley declara inembargable.
+            </p>
+            <p style="margin:0 0 .4rem">
+              <strong>Terminación del contrato:</strong> si mi contrato de trabajo termina por cualquier causa antes de que la obligación esté pagada, autorizo a la empresa a descontar el saldo pendiente de mi liquidación final de salarios, prestaciones sociales, vacaciones e indemnizaciones, dentro de los límites que permite la ley.
+            </p>
+            <p style="margin:0">
+              Firmo esta autorización para este caso específico, en constancia de que la he leído y entendido.
+            </p>
           </div>
 
           ${cuadre.firma_aux_entrega_1
@@ -574,6 +609,28 @@ const UI_CUADRE = (() => {
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     });
+  }
+
+  function _formatearDetalleFaltante(filas, tipos) {
+    const tipoMap = {};
+    (tipos || []).forEach(t => { tipoMap[t.id] = t; });
+
+    const partes = (filas || [])
+      .filter(f => (f.faltante || 0) > 0)
+      .map(f => {
+        const cant = f.faltante;
+        const base = f.tipo_id === 'grande'  ? 'grande'
+                   : f.tipo_id === 'mediana' ? 'mediana'
+                   : f.tipo_id === 'pequena' ? 'pequeña'
+                   : (tipoMap[f.tipo_id]?.nombre || f.tipo_id);
+        const label = cant === 1 ? base : (base.endsWith('s') ? base : base + 's');
+        const danadas = f.danadas > 0 ? ` (${f.danadas} dañada${f.danadas === 1 ? '' : 's'})` : '';
+        return `${cant} ${label}${danadas}`;
+      });
+
+    if (!partes.length) return '';
+    if (partes.length === 1) return partes[0];
+    return partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1];
   }
 
   function _abrev(nombre) {
