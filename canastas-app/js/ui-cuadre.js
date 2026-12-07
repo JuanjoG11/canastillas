@@ -467,6 +467,17 @@ const UI_CUADRE = (() => {
       const totalVal   = faltRows.reduce((s, d) => s + d.faltante * (valorMap[d.tipo_id] || 0), 0);
 
       UI.setLoading(false);
+      const rawFecha = cuadre.created_at || cuadre.fecha_hora || acta?.created_at || despacho.created_at || despacho.fecha_operacion;
+      let fechaTxt = '—';
+      if (rawFecha) {
+        const dt = new Date(rawFecha);
+        if (!isNaN(dt.getTime())) {
+          fechaTxt = /^\d{4}-\d{2}-\d{2}$/.test(String(rawFecha))
+            ? String(rawFecha).split('-').reverse().join('/')
+            : dt.toLocaleString('es-CO');
+        }
+      }
+
       UI.openDrawer('Documento de descuento', () => `
         <div id="doc-descuento-print" style="background:#fff;padding:.5rem">
           <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:.75rem;margin-bottom:1rem">
@@ -476,7 +487,7 @@ const UI_CUADRE = (() => {
           </div>
 
           <div style="font-size:.85rem;margin-bottom:1rem;line-height:1.5">
-            <div><strong>Fecha:</strong> ${new Date(cuadre.created_at).toLocaleString('es-CO')}</div>
+            <div><strong>Fecha:</strong> ${UI.escapeHtml(fechaTxt)}</div>
             <div><strong>Auxiliar responsable:</strong> ${UI.escapeHtml(auxEntrega.nombre || '—')} · CC ${UI.escapeHtml(auxEntrega.cedula || '—')}</div>
             <div><strong>Recibió en bodega:</strong> ${UI.escapeHtml(auxRecibo.nombre || '—')}</div>
             ${despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A' ? `<div><strong>Vehículo:</strong> ${UI.escapeHtml(despacho.vehiculo_placa)}</div>` : ''}
@@ -507,7 +518,7 @@ const UI_CUADRE = (() => {
           </div>
 
           ${cuadre.firma_aux_entrega_1
-            ? `<div style="margin-bottom:1rem">
+            ? `<div class="no-print" style="margin-bottom:1rem">
                  <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma digital del auxiliar</div>
                  <img src="${cuadre.firma_aux_entrega_1}" style="max-width:100%;max-height:140px;border:1px solid var(--border);border-radius:var(--radius-sm)" />
                </div>`
