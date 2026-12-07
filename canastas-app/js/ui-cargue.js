@@ -435,6 +435,13 @@ const UI_CARGUE = (() => {
               </tbody>
             </table>
           </div>
+          <div style="margin-top:1rem;padding:.75rem;background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.8rem;line-height:1.55;text-align:justify;color:var(--gray-700)">
+            Yo, <strong>${UI.escapeHtml(auxEnt1Obj.nombre || '—')}</strong>, identificado(a) con cédula de ciudadanía N.°
+            <strong>${UI.escapeHtml(auxEnt1Obj.cedula || '—')}</strong>, declaro haber recibido a satisfacción la cantidad total de
+            <strong>${totalFinal} canastilla${totalFinal === 1 ? '' : 's'}</strong> descritas en esta constancia${placaTxt !== 'No asignado' ? ` (vehículo <strong>${UI.escapeHtml(placaTxt)}</strong>)` : ''},
+            quedando bajo mi custodia y responsabilidad durante la ruta asignada. Me comprometo a reintegrarlas en su totalidad al finalizar el recorrido
+            o a responder por cualquier faltante o daño no justificado conforme a las políticas de <strong>TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</strong>
+          </div>
           ${despacho.firma_aux_entrega_1
             ? `<div style="margin-top:1rem">
                  <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma auxiliar de entrega</div>
