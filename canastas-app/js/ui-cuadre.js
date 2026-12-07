@@ -133,6 +133,7 @@ const UI_CUADRE = (() => {
 
     const nombreAuxEntrega = auxMap[despacho.aux_entrega_1_id] || 'Auxiliar';
     const placaTxt = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? ` · ${despacho.vehiculo_placa}` : '';
+    const esConteoCiego = !AUTH.tieneAlgunRol('administrador', 'jefe_logistico');
 
     UI.openDrawer(`Cuadre · ${_abrev(nombreAuxEntrega)}`, () => {
       const cardsHtml = tipos.map(t => {
@@ -143,17 +144,17 @@ const UI_CUADRE = (() => {
           <div class="card" id="cuadre-row-${t.id}" style="margin-bottom:.75rem;padding:.875rem">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.25rem">
               <strong style="font-size:1rem">${UI.escapeHtml(t.nombre)}</strong>
-              <span class="text-muted text-sm">
-                Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong> · Esperado: <strong>${esp}</strong>
-              </span>
+              ${esConteoCiego
+                ? `<span class="badge badge-blue" style="font-size:.7rem">Conteo ciego</span>`
+                : `<span class="text-muted text-sm">Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong> · Esperado: <strong>${esp}</strong></span>`}
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.5rem">
               <div>
                 <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Regresó (buen estado)</label>
                 <input class="form-control cuadre-regreso" type="number" inputmode="numeric"
-                  min="0" max="${esp}" value="0"
+                  min="0" ${esConteoCiego ? '' : `max="${esp}" data-esperado="${esp}" data-valor="${valorMap[t.id] || 0}"`} value="0"
                   style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
-                  data-tipo="${t.id}" data-esperado="${esp}" data-valor="${valorMap[t.id] || 0}" />
+                  data-tipo="${t.id}" />
               </div>
               <div>
                 <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Dañadas</label>
@@ -163,10 +164,11 @@ const UI_CUADRE = (() => {
                   data-tipo="${t.id}" />
               </div>
             </div>
+            ${esConteoCiego ? '' : `
             <div style="display:flex;justify-content:space-between;font-size:.85rem;padding-top:.35rem;border-top:1px solid var(--border)">
               <span>Faltante: <strong class="cuadre-faltante-cell" id="falt-${t.id}" style="color:var(--danger)">0</strong></span>
               <span class="cuadre-valor-cell" id="valf-${t.id}" style="font-weight:700;color:var(--danger)">$0</span>
-            </div>
+            </div>`}
           </div>`;
       }).join('');
 
@@ -219,7 +221,11 @@ const UI_CUADRE = (() => {
 
         ${cardsHtml}
 
-        <div id="cuadre-total-preview" style="margin-bottom:1rem;padding:.75rem 1rem;background:var(--gray-50);border-radius:var(--radius-sm);font-weight:700;text-align:right"></div>
+        ${esConteoCiego
+          ? `<div style="margin-bottom:1rem;padding:.75rem 1rem;background:var(--brand-light);border-radius:var(--radius-sm);font-size:.84rem;color:var(--brand-dark);font-weight:600">
+               🔒 Conteo ciego activo: ingresa exactamente lo que llegó en físico. El sistema calculará si hay faltantes al cerrar.
+             </div>`
+          : `<div id="cuadre-total-preview" style="margin-bottom:1rem;padding:.75rem 1rem;background:var(--gray-50);border-radius:var(--radius-sm);font-weight:700;text-align:right"></div>`}
 
         <div class="form-group">
           <label>Observaciones del auxiliar (opcional)</label>
@@ -236,7 +242,7 @@ const UI_CUADRE = (() => {
 
     // Bindear cálculo en tiempo real y comprobantes
     setTimeout(() => {
-      _bindCuadreCalculo(tipos, valorMap);
+      if (!esConteoCiego) _bindCuadreCalculo(tipos, valorMap);
       document.getElementById('comp-foto')?.addEventListener('change', e => {
         const f = e.target.files?.[0];
         const lbl = document.getElementById('comp-foto-lbl');
