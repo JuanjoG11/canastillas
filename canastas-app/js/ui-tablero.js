@@ -30,6 +30,9 @@ const UI_TABLERO = (() => {
   let _programacion = [];
   let _verificaciones = {};
   let _tipos = {};
+  let _filtroTexto = '';
+  let _filtroEstado = '';
+  let _filtroTipo = '';
 
   // ═══════════════════════════════════════════════════════
   // RENDER PRINCIPAL
@@ -146,50 +149,36 @@ const UI_TABLERO = (() => {
           </div>
         </div>`;
 
-      // Tabla de zonas
-      const puedeVerificar = AUTH.tieneAlgunRol('despachador','administrador','jefe_logistico');
+      // Buscador y filtros
+      const filtrosHtml = `
+        <div class="card" style="padding:.875rem 1rem;margin-bottom:1rem">
+          <div style="display:flex;gap:.625rem;flex-wrap:wrap;align-items:center">
+            <div style="flex:1 1 220px;min-width:180px">
+              <input id="tablero-buscador" type="search" class="form-control"
+                placeholder="🔍 Buscar por zona, tipo o estado..."
+                value="${UI.escapeHtml(_filtroTexto)}" autocomplete="off" />
+            </div>
+            <select id="tablero-filtro-estado" class="form-control" style="flex:0 1 170px;min-width:140px">
+              <option value="">Todos los estados</option>
+              <option value="programada" ${_filtroEstado === 'programada' ? 'selected' : ''}>Programada</option>
+              <option value="con_novedad" ${_filtroEstado === 'con_novedad' ? 'selected' : ''}>Con novedad</option>
+              <option value="liberada" ${_filtroEstado === 'liberada' ? 'selected' : ''}>Liberada</option>
+              <option value="cargada" ${_filtroEstado === 'cargada' ? 'selected' : ''}>Cargada</option>
+            </select>
+            <select id="tablero-filtro-tipo" class="form-control" style="flex:0 1 170px;min-width:140px">
+              <option value="">Todos los tipos</option>
+              <option value="grande" ${_filtroTipo === 'grande' ? 'selected' : ''}>Grande · Alpina</option>
+              <option value="mediana" ${_filtroTipo === 'mediana' ? 'selected' : ''}>Mediana · Alpina</option>
+              <option value="pequena" ${_filtroTipo === 'pequena' ? 'selected' : ''}>Pequeña · TYM</option>
+            </select>
+            <button id="tablero-btn-limpiar" type="button" class="btn btn-secondary btn-sm ${(_filtroTexto || _filtroEstado || _filtroTipo) ? '' : 'hidden'}">
+              ✕ Limpiar
+            </button>
+          </div>
+          <div id="tablero-filtro-count" class="text-muted text-sm" style="margin-top:.5rem"></div>
+        </div>`;
 
-      const filasHtml = _programacion.map(z => {
-        const v = _verificaciones[z.id];
-        const tipo = _tipos[z.tipo_id] || {};
-        const estadoClass = ESTADO_CLASS[z.estado] || '';
-        const estadoLabel = ESTADO_LABEL[z.estado] || z.estado;
-
-        // Conteo verificado
-        let conteoHtml = '<span class="text-muted">—</span>';
-        if (v) {
-          const tId = z.tipo_id || tipo.id;
-          const contado = tId === 'grande'  ? v.conteo_grandes
-                        : tId === 'mediana' ? v.conteo_medianas
-                        : v.conteo_pequenas;
-          const dif = contado - z.cantidad_programada;
-          const difHtml = dif === 0
-            ? `<span style="color:var(--success);font-weight:700">✓ 0</span>`
-            : `<span style="color:var(--danger);font-weight:700">${dif > 0 ? '+' : ''}${dif}</span>`;
-          conteoHtml = `${contado} ${difHtml}`;
-          if (v.es_sustitucion) conteoHtml += ` <span class="badge badge-blue" style="font-size:.65rem">Sust.</span>`;
-        }
-
-        // Botones según estado y rol
-        let accionesHtml = '';
-        if (puedeVerificar && z.estado !== 'cargada') {
-          accionesHtml = `
-            <button class="btn btn-secondary btn-sm" onclick="UI_TABLERO.abrirVerificacion('${z.id}')">
-              ${z.estado === 'liberada' ? '✓ Ver' : '📋 Verificar'}
-            </button>`;
-        }
-
-        return `<tr>
-          <td style="font-family:monospace;font-weight:800;font-size:1rem">${UI.escapeHtml(z.zona)}</td>
-          <td>${UI.escapeHtml(tipo.nombre || z.tipo_id)}</td>
-          <td style="text-align:right;font-weight:700">${z.cantidad_programada}</td>
-          <td style="text-align:right">${conteoHtml}</td>
-          <td><span class="zona-estado-chip ${estadoClass}">${estadoLabel}</span></td>
-          <td style="text-align:center">${accionesHtml}</td>
-        </tr>`;
-      }).join('');
-
-      contenidoEl.innerHTML = resumenHtml + `
+      contenidoEl.innerHTML = resumenHtml + filtrosHtml + `
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -202,14 +191,142 @@ const UI_TABLERO = (() => {
                 <th style="text-align:center;min-width:110px">Acción</th>
               </tr>
             </thead>
-            <tbody>${filasHtml}</tbody>
+            <tbody id="tablero-tbody"></tbody>
           </table>
         </div>`;
+
+      _bindFiltros();
+      _aplicarFiltros();
 
     } catch (err) {
       contenidoEl.innerHTML = `<p style="color:var(--danger);padding:1rem">${UI.escapeHtml(err.message)}</p>`;
     }
     UI.setLoading(false);
+  }
+
+  function _bindFiltros() {
+    const buscadorEl = document.getElementById('tablero-buscador');
+    const estadoEl   = document.getElementById('tablero-filtro-estado');
+    const tipoEl     = document.getElementById('tablero-filtro-tipo');
+    const limpiarEl  = document.getElementById('tablero-btn-limpiar');
+
+    buscadorEl?.addEventListener('input', e => {
+      _filtroTexto = e.target.value;
+      _aplicarFiltros();
+    });
+
+    estadoEl?.addEventListener('change', e => {
+      _filtroEstado = e.target.value;
+      _aplicarFiltros();
+    });
+
+    tipoEl?.addEventListener('change', e => {
+      _filtroTipo = e.target.value;
+      _aplicarFiltros();
+    });
+
+    limpiarEl?.addEventListener('click', () => {
+      _filtroTexto = '';
+      _filtroEstado = '';
+      _filtroTipo = '';
+      if (buscadorEl) buscadorEl.value = '';
+      if (estadoEl) estadoEl.value = '';
+      if (tipoEl) tipoEl.value = '';
+      _aplicarFiltros();
+    });
+  }
+
+  function _aplicarFiltros() {
+    const tbodyEl   = document.getElementById('tablero-tbody');
+    const countEl   = document.getElementById('tablero-filtro-count');
+    const limpiarEl = document.getElementById('tablero-btn-limpiar');
+    if (!tbodyEl) return;
+
+    const q = _normalizar(_filtroTexto);
+    const hayFiltro = !!(q || _filtroEstado || _filtroTipo);
+
+    if (limpiarEl) limpiarEl.classList.toggle('hidden', !hayFiltro);
+
+    const filtradas = _programacion.filter(z => {
+      const tipo = _tipos[z.tipo_id] || {};
+      const tId  = z.tipo_id || tipo.id || '';
+      if (_filtroEstado && z.estado !== _filtroEstado) return false;
+      if (_filtroTipo && tId !== _filtroTipo) return false;
+      if (q) {
+        const estadoLabel = ESTADO_LABEL[z.estado] || z.estado || '';
+        const tipoNombre  = tipo.nombre || tId;
+        const campos = _normalizar(`${z.zona} ${tipoNombre} ${estadoLabel} ${z.cantidad_programada}`);
+        if (!campos.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (countEl) {
+      countEl.textContent = hayFiltro
+        ? `Mostrando ${filtradas.length} de ${_programacion.length} zonas`
+        : '';
+    }
+
+    if (!filtradas.length) {
+      tbodyEl.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center;padding:2rem;color:var(--gray-500)">
+            No se encontraron zonas con ese filtro.
+          </td>
+        </tr>`;
+      return;
+    }
+
+    const puedeVerificar = AUTH.tieneAlgunRol('despachador','administrador','jefe_logistico');
+    tbodyEl.innerHTML = filtradas.map(z => _buildFila(z, puedeVerificar)).join('');
+  }
+
+  function _buildFila(z, puedeVerificar) {
+    const v = _verificaciones[z.id];
+    const tipo = _tipos[z.tipo_id] || {};
+    const estadoClass = ESTADO_CLASS[z.estado] || '';
+    const estadoLabel = ESTADO_LABEL[z.estado] || z.estado;
+
+    // Conteo verificado
+    let conteoHtml = '<span class="text-muted">—</span>';
+    if (v) {
+      const tId = z.tipo_id || tipo.id;
+      const contado = tId === 'grande'  ? v.conteo_grandes
+                    : tId === 'mediana' ? v.conteo_medianas
+                    : v.conteo_pequenas;
+      const dif = contado - z.cantidad_programada;
+      const difHtml = dif === 0
+        ? `<span style="color:var(--success);font-weight:700">✓ 0</span>`
+        : `<span style="color:var(--danger);font-weight:700">${dif > 0 ? '+' : ''}${dif}</span>`;
+      conteoHtml = `${contado} ${difHtml}`;
+      if (v.es_sustitucion) conteoHtml += ` <span class="badge badge-blue" style="font-size:.65rem">Sust.</span>`;
+    }
+
+    // Botones según estado y rol
+    let accionesHtml = '';
+    if (puedeVerificar && z.estado !== 'cargada') {
+      accionesHtml = `
+        <button class="btn btn-secondary btn-sm" onclick="UI_TABLERO.abrirVerificacion('${z.id}')">
+          ${z.estado === 'liberada' ? '✓ Ver' : '📋 Verificar'}
+        </button>`;
+    }
+
+    return `<tr>
+      <td style="font-family:monospace;font-weight:800;font-size:1rem">${UI.escapeHtml(z.zona)}</td>
+      <td>${UI.escapeHtml(tipo.nombre || z.tipo_id)}</td>
+      <td style="text-align:right;font-weight:700">${z.cantidad_programada}</td>
+      <td style="text-align:right">${conteoHtml}</td>
+      <td><span class="zona-estado-chip ${estadoClass}">${estadoLabel}</span></td>
+      <td style="text-align:center">${accionesHtml}</td>
+    </tr>`;
+  }
+
+  function _normalizar(str) {
+    return String(str || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
   }
 
   // ═══════════════════════════════════════════════════════
@@ -293,7 +410,7 @@ const UI_TABLERO = (() => {
                 ✓ Liberar zona
               </button>
               <button type="button" id="btn-v-novedad"
-                class="btn btn-warning" style="flex:1">
+                class="btn btn-warning" style="flex:1" disabled>
                 ⚠️ Guardar con novedad
               </button>
             </div>
@@ -319,11 +436,18 @@ const UI_TABLERO = (() => {
     const btnLiberar   = document.getElementById('btn-v-liberar');
     const btnNovedad   = document.getElementById('btn-v-novedad');
 
-    // Preview diferencia en tiempo real
+    // Preview diferencia en tiempo real y estado de botones
     function actualizarPreview() {
+      const tieneNov = !!(checkNov?.checked);
+      if (btnNovedad) btnNovedad.disabled = !tieneNov;
+
       if (!conteoInput || !difPreview) return;
-      const v   = parseInt(conteoInput.value, 10);
-      if (isNaN(v)) { difPreview.innerHTML = ''; return; }
+      const v = parseInt(conteoInput.value, 10);
+      if (isNaN(v)) {
+        difPreview.innerHTML = '';
+        if (btnLiberar) btnLiberar.disabled = true;
+        return;
+      }
       const dif = v - prog.cantidad_programada;
       const ok  = dif === 0;
       difPreview.innerHTML = `
@@ -333,7 +457,7 @@ const UI_TABLERO = (() => {
           font-weight:700;font-size:1rem;color:${ok ? 'var(--success)' : 'var(--danger)'}">
           ${ok ? '✓ Cuadra con lo programado' : `Diferencia: ${dif > 0 ? '+' : ''}${dif}`}
         </div>`;
-      if (btnLiberar) btnLiberar.disabled = dif !== 0 && !(checkSust?.checked);
+      if (btnLiberar) btnLiberar.disabled = tieneNov || (dif !== 0 && !(checkSust?.checked));
     }
 
     conteoInput?.addEventListener('input', actualizarPreview);
@@ -348,6 +472,7 @@ const UI_TABLERO = (() => {
     // Novedad
     checkNov?.addEventListener('change', () => {
       novDetalle?.classList.toggle('hidden', !checkNov.checked);
+      actualizarPreview();
     });
 
     // Liberar
@@ -375,9 +500,15 @@ const UI_TABLERO = (() => {
     const tipoNov     = document.getElementById('v-tipo-novedad')?.value || '';
     const descNov     = document.getElementById('v-desc-novedad')?.value.trim() || '';
 
-    if (conNovedad && checkNov?.checked && !tipoNov) {
-      UI.toast('Selecciona el tipo de novedad', 'error');
-      return;
+    if (conNovedad) {
+      if (!checkNov?.checked) {
+        UI.toast('Marca "Tiene novedad" para guardar con novedad', 'error');
+        return;
+      }
+      if (!tipoNov) {
+        UI.toast('Selecciona el tipo de novedad', 'error');
+        return;
+      }
     }
 
     const tId = prog.tipo_id || (_tipos[prog.tipo_id] && _tipos[prog.tipo_id].id) || 'pequena';

@@ -11,6 +11,16 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <link rel="stylesheet" href="css/style.css?v=6" />
+  <style>
+    @media print {
+      body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+      #login-screen, #app-screen, #modal-overlay, #toast-container, #global-spinner,
+      .drawer-header, .no-print { display: none !important; }
+      #drawer-overlay { position: static !important; display: block !important; background: #fff !important; padding: 0 !important; }
+      #drawer-panel { position: static !important; width: 100% !important; max-width: 100% !important; height: auto !important; max-height: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; overflow: visible !important; }
+      .drawer-body { padding: 0 !important; overflow: visible !important; }
+    }
+  </style>
   <title>Canastillas · TYM</title>
 </head>
 <body>
@@ -179,7 +189,10 @@
       <section id="section-clientes" class="section">
         <div class="section-header">
           <h2 class="section-title"><span class="section-icon">🏢</span>Clientes</h2>
-          <button id="btn-nuevo-cliente" class="btn btn-primary btn-sm">+ Nuevo cliente</button>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button id="btn-importar-clientes" class="btn btn-secondary btn-sm">📂 Importar Excel</button>
+            <button id="btn-nuevo-cliente" class="btn btn-primary btn-sm">+ Nuevo cliente</button>
+          </div>
         </div>
         <div class="form-group mb-2" style="max-width:420px">
           <input id="search-clientes-input" class="form-control" type="text"
@@ -237,6 +250,16 @@
             <span class="report-icon">✅</span>
             <span class="report-label">Cumplimiento del día</span>
             <span class="report-desc">Zonas programadas, liberadas y cerradas</span>
+          </button>
+          <button class="report-card" data-report="novedades-arrume">
+            <span class="report-icon">📍</span>
+            <span class="report-label">Novedades de arrume</span>
+            <span class="report-desc">Novedades registradas por el despachador</span>
+          </button>
+          <button class="report-card" data-report="diferencias-cargue">
+            <span class="report-icon">🚛</span>
+            <span class="report-label">Diferencias de cargue</span>
+            <span class="report-desc">Reducciones, Bajas y Negociaciones</span>
           </button>
         </div>
         <div id="informe-resultado" class="hidden" style="margin-top:1.25rem"></div>

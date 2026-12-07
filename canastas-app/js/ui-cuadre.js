@@ -68,9 +68,7 @@ const UI_CUADRE = (() => {
                 </div>
                 <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
                   ${badge}
-                  ${(d.estado === 'cerrado_con_faltante' || d.estado === 'en_disputa')
-                    ? `<button class="btn btn-secondary btn-sm" onclick="UI_CUADRE.verDocumentoDescuento('${d.id}')">📄 Documento</button>`
-                    : ''}
+                  <button class="btn btn-secondary btn-sm" onclick="UI_CUADRE.verDocumentoDescuento('${d.id}')">📄 Constancia</button>
                 </div>
               </div>
             </div>`;
@@ -211,7 +209,11 @@ const UI_CUADRE = (() => {
               ${tipos.map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
             </select>
             <input id="comp-cant" class="form-control form-control-sm" type="number" inputmode="numeric" min="1" placeholder="Cantidad" />
-            <button type="button" id="btn-agregar-comp" class="btn btn-secondary btn-sm">+ Agregar</button>
+            <label class="btn btn-secondary btn-sm" style="margin:0;text-align:center;cursor:pointer">
+              📷 <span id="comp-foto-lbl">Foto (opcional)</span>
+              <input id="comp-foto" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <button type="button" id="btn-agregar-comp" class="btn btn-primary btn-sm" style="grid-column:1 / -1">+ Agregar comprobante</button>
           </div>` : `<p class="text-muted text-sm" style="margin:0">Sin clientes activos. Robin puede cargarlos en <strong>Clientes</strong>.</p>`}
         </div>
 
@@ -235,23 +237,31 @@ const UI_CUADRE = (() => {
     // Bindear cálculo en tiempo real y comprobantes
     setTimeout(() => {
       _bindCuadreCalculo(tipos, valorMap);
+      document.getElementById('comp-foto')?.addEventListener('change', e => {
+        const f = e.target.files?.[0];
+        const lbl = document.getElementById('comp-foto-lbl');
+        if (lbl) lbl.textContent = f ? 'Foto lista ✓' : 'Foto (opcional)';
+      });
       document.getElementById('btn-agregar-comp')?.addEventListener('click', async () => {
         const clienteId = document.getElementById('comp-cliente')?.value;
         const mov       = document.getElementById('comp-mov')?.value || 'prestamo';
         const tipoId    = document.getElementById('comp-tipo')?.value;
         const cant      = parseInt(document.getElementById('comp-cant')?.value || '0', 10);
+        const fotoFile  = document.getElementById('comp-foto')?.files?.[0] || null;
 
         if (!clienteId)         { UI.toast('Selecciona un cliente', 'error'); return; }
         if (!cant || cant <= 0) { UI.toast('Ingresa una cantidad válida', 'error'); return; }
 
         UI.setLoading(true);
         try {
+          const fotoUrl = fotoFile ? await _comprimirImagen(fotoFile) : null;
           const comp = await DB_CARGUE.agregarComprobante({
             despacho_id:     despachoId,
             cliente_id:      clienteId,
             tipo_movimiento: mov,
             tipo_id:         tipoId,
             cantidad:        cant,
+            foto_url:        fotoUrl,
           });
           await DB_CARGUE.agregarKardex({
             cliente_id:      clienteId,
@@ -503,7 +513,7 @@ const UI_CUADRE = (() => {
                </div>`
             : ''}
         </div>
-        <button type="button" class="btn btn-primary btn-block" onclick="window.print()">
+        <button type="button" class="btn btn-primary btn-block no-print" onclick="window.print()">
           🖨️ Imprimir / Guardar PDF
         </button>
       `, null);
@@ -517,6 +527,27 @@ const UI_CUADRE = (() => {
     const hoy = new Date();
     const q   = hoy.getDate() <= 15 ? '1' : '2';
     return `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}-${q}`;
+  }
+
+  function _comprimirImagen(file, maxWidth = 900) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width  = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = () => resolve(null);
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
   }
 
   function _abrev(nombre) {

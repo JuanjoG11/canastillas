@@ -57,12 +57,17 @@ const AUTH = (() => {
 
     const url = `${SUPABASE_URL}/rest/v1/usuarios` +
                 `?cedula=eq.${encodeURIComponent(c)}&activo=eq.true&select=*`;
-    const res = await fetch(url, {
-      headers: {
-        'apikey':        SUPABASE_ANON,
-        'Authorization': 'Bearer ' + SUPABASE_ANON,
-      },
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: {
+          'apikey':        SUPABASE_ANON,
+          'Authorization': 'Bearer ' + SUPABASE_ANON,
+        },
+      });
+    } catch {
+      throw new Error('No se pudo conectar con el servidor (revisa internet, VPN/firewall o la fecha/hora del equipo)');
+    }
     if (!res.ok) throw new Error('Error de conexión con el servidor');
     const data = await res.json();
 

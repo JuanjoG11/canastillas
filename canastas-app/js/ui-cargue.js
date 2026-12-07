@@ -114,8 +114,9 @@ const UI_CARGUE = (() => {
     tipos.forEach(t => { tipoMap[t.id] = t; });
 
     const auxEntrega = auxiliaresEntrega;
+    const ajustes = {}; // { programacionId: { reduccion, bajas, neg_leche, documento_soporte } }
 
-    UI.openDrawer('Nuevo cargue', () => `
+    await UI.openDrawer('Nuevo cargue', () => `
       <form id="form-cargue" novalidate>
         <div class="form-group">
           <label>Vehículo <span class="text-muted text-sm">(informativo, opcional)</span></label>
@@ -136,12 +137,12 @@ const UI_CARGUE = (() => {
           <label>Zonas a cargar</label>
           ${zonasLib.length === 0
             ? '<p class="text-muted text-sm">No hay zonas liberadas. El despachador debe verificar primero.</p>'
-            : `<div style="max-height:260px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
+            : `<div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
                 ${zonasLib.map(z => {
                   const t = tipoMap[z.tipo_id] || {};
                   return `<label class="checkbox-label">
                     <input type="checkbox" name="zonas" value="${z.id}"
-                      data-zona="${z.zona}" data-tipo="${z.tipo_id}"
+                      data-zona="${UI.escapeHtml(z.zona)}" data-tipo="${UI.escapeHtml(z.tipo_id)}"
                       data-cantidad="${z.cantidad_programada}" />
                     <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.
                   </label>`;
@@ -163,18 +164,134 @@ const UI_CARGUE = (() => {
       if (!auxEnt1)             { UI.toast('Selecciona el auxiliar', 'error'); return; }
       if (!zonasChecked.length) { UI.toast('Selecciona al menos una zona', 'error'); return; }
 
+      const zonas = [];
+      for (const cb of zonasChecked) {
+        const id       = cb.value;
+        const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
+        const aj       = ajustes[id] || {};
+        const red      = Math.max(0, parseInt(aj.reduccion || '0', 10) || 0);
+        const bajas    = Math.max(0, parseInt(aj.bajas     || '0', 10) || 0);
+        const neg      = Math.max(0, parseInt(aj.neg_leche || '0', 10) || 0);
+        const cantFin  = cantLib - red - bajas - neg;
+
+        if (cantFin < 0) {
+          UI.toast(`Los ajustes en la zona ${cb.dataset.zona} superan lo liberado (${cantLib})`, 'error');
+          return;
+        }
+
+        zonas.push({
+          programacionId:     id,
+          zona:               cb.dataset.zona,
+          tipo_id:            cb.dataset.tipo,
+          cantidad:           cantFin,
+          cantidad_liberada:  cantLib,
+          cantidad_reduccion: red,
+          cantidad_bajas:     bajas,
+          cantidad_neg_leche: neg,
+          cantidad_final:     cantFin,
+          documento_soporte:  (aj.documento_soporte || '').trim() || null,
+        });
+      }
+
       await _procesarCargue({
         vehiculo,
         auxDesp: AUTH.getCurrentUserId(),
         auxEnt1,
-        zonas: zonasChecked.map(cb => ({
-          programacionId: cb.value,
-          zona:           cb.dataset.zona,
-          tipo_id:        cb.dataset.tipo,
-          cantidad:       parseInt(cb.dataset.cantidad, 10),
-        })),
+        zonas,
         tipoMap,
       });
+    });
+
+    function _renderAjustesZonas() {
+      const cont = document.getElementById('c-zonas-detalle');
+      if (!cont) return;
+      const checked = [...document.querySelectorAll('input[name="zonas"]:checked')];
+      if (!checked.length) {
+        cont.innerHTML = '';
+        return;
+      }
+
+      cont.innerHTML = `
+        <div style="margin-top:.75rem">
+          <div style="font-weight:700;font-size:.85rem;color:var(--gray-700);margin-bottom:.5rem">
+            Ajustes antes de despachar (opcional)
+          </div>
+          ${checked.map(cb => {
+            const id      = cb.value;
+            const zona    = cb.dataset.zona;
+            const tipoId  = cb.dataset.tipo;
+            const cantLib = parseInt(cb.dataset.cantidad, 10) || 0;
+            const aj      = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0, documento_soporte: '' };
+            const cantFin = cantLib - (aj.reduccion || 0) - (aj.bajas || 0) - (aj.neg_leche || 0);
+            const tNombre = tipoMap[tipoId]?.nombre || tipoId;
+
+            return `
+              <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:.625rem;background:var(--gray-50,#f8fafc)">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.25rem;margin-bottom:.5rem">
+                  <span style="font-weight:800;font-family:monospace">${UI.escapeHtml(zona)} <small style="font-family:inherit;font-weight:500;color:var(--gray-500)">· ${UI.escapeHtml(tNombre)}</small></span>
+                  <span style="font-size:.82rem">
+                    Liberado: <strong>${cantLib}</strong> · Final:
+                    <strong id="c-final-${UI.escapeHtml(id)}" style="color:${cantFin < 0 ? 'var(--danger)' : 'var(--brand)'}">${cantFin}</strong>
+                  </span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.5rem">
+                  <div>
+                    <label style="font-size:.72rem;color:var(--gray-600);display:block">Reducción</label>
+                    <input type="number" min="0" class="form-control c-ajuste-num"
+                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="reduccion"
+                      value="${aj.reduccion || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
+                  </div>
+                  <div>
+                    <label style="font-size:.72rem;color:var(--gray-600);display:block">Bajas</label>
+                    <input type="number" min="0" class="form-control c-ajuste-num"
+                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="bajas"
+                      value="${aj.bajas || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
+                  </div>
+                  <div>
+                    <label style="font-size:.72rem;color:var(--gray-600);display:block">Neg. leche</label>
+                    <input type="number" min="0" class="form-control c-ajuste-num"
+                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="neg_leche"
+                      value="${aj.neg_leche || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
+                  </div>
+                </div>
+                <input type="text" class="form-control c-ajuste-doc"
+                  data-id="${UI.escapeHtml(id)}"
+                  placeholder="Documento / soporte de novedad (opcional)"
+                  value="${UI.escapeHtml(aj.documento_soporte || '')}"
+                  style="padding:.35rem .5rem;font-size:.8rem" />
+              </div>`;
+          }).join('')}
+        </div>`;
+
+      cont.querySelectorAll('.c-ajuste-num').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const id      = inp.dataset.id;
+          const cantLib = parseInt(inp.dataset.lib, 10) || 0;
+          const field   = inp.dataset.field;
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, documento_soporte: '' };
+          ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+
+          const aj = ajustes[id];
+          const fin = cantLib - aj.reduccion - aj.bajas - aj.neg_leche;
+          const finEl = document.getElementById(`c-final-${id}`);
+          if (finEl) {
+            finEl.textContent = fin;
+            finEl.style.color = fin < 0 ? 'var(--danger)' : 'var(--brand)';
+          }
+        });
+      });
+
+      cont.querySelectorAll('.c-ajuste-doc').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const id = inp.dataset.id;
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, documento_soporte: '' };
+          ajustes[id].documento_soporte = inp.value;
+        });
+      });
+    }
+
+    document.querySelectorAll('input[name="zonas"]').forEach(cb => {
+      cb.addEventListener('change', _renderAjustesZonas);
     });
   }
 
@@ -199,11 +316,12 @@ const UI_CARGUE = (() => {
           programacion_id:    z.programacionId,
           zona:               z.zona,
           tipo_id:            z.tipo_id,
-          cantidad_liberada:  z.cantidad,
-          cantidad_reduccion: 0,
-          cantidad_bajas:     0,
-          cantidad_neg_leche: 0,
-          cantidad_final:     z.cantidad,
+          cantidad_liberada:  z.cantidad_liberada  ?? z.cantidad,
+          cantidad_reduccion: z.cantidad_reduccion ?? 0,
+          cantidad_bajas:     z.cantidad_bajas     ?? 0,
+          cantidad_neg_leche: z.cantidad_neg_leche ?? 0,
+          cantidad_final:     z.cantidad_final     ?? z.cantidad,
+          documento_soporte:  z.documento_soporte  || null,
         });
         await DB_PROG.actualizarEstadoZona(z.programacionId, 'cargada');
       }
@@ -264,47 +382,69 @@ const UI_CARGUE = (() => {
         DB.getTipos(),
       ]);
 
-      const auxMap  = {};
-      usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
-      auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
+      const auxMap    = {};
+      const auxObjMap = {};
+      usuarios.forEach(u => { auxMap[u.id] = u.nombre; auxObjMap[u.id] = u; });
+      auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; auxObjMap[a.id] = a; });
       const tipoMap = {};
       tipos.forEach(t => { tipoMap[t.id] = t; });
 
       const totalFinal = detalle.reduce((s, d) => s + d.cantidad_final, 0);
+      const hayAjustes = detalle.some(d => (d.cantidad_reduccion || 0) > 0 || (d.cantidad_bajas || 0) > 0 || (d.cantidad_neg_leche || 0) > 0);
+      const auxEnt1Obj = auxObjMap[despacho.aux_entrega_1_id] || {};
+      const auxDespObj = auxObjMap[despacho.aux_despacho_id] || {};
+      const placaTxt   = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? despacho.vehiculo_placa : 'No asignado';
 
-      UI.openDrawer(`Despacho · ${despacho.vehiculo_placa}`, () => `
-        <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem">
-          <span class="role-chip">${UI.escapeHtml(despacho.vehiculo_placa)}</span>
-          <span class="role-chip">${new Date(despacho.created_at).toLocaleDateString('es-CO')}</span>
-          <span class="role-chip">Aux: ${UI.escapeHtml(_abrev(auxMap[despacho.aux_entrega_1_id] || ''))}</span>
-          ${despacho.aux_entrega_2_id ? `<span class="role-chip">${UI.escapeHtml(_abrev(auxMap[despacho.aux_entrega_2_id] || ''))}</span>` : ''}
+      UI.openDrawer(`Constancia de cargue`, () => `
+        <div style="background:#fff;padding:.25rem">
+          <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:.75rem;margin-bottom:1rem">
+            <div style="font-weight:800;font-size:1rem">TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</div>
+            <div class="text-muted text-sm">NIT 900.973.932-9 · Constancia de entrega de canastillas</div>
+          </div>
+          <div style="font-size:.85rem;margin-bottom:1rem;line-height:1.5">
+            <div><strong>Fecha:</strong> ${new Date(despacho.created_at).toLocaleString('es-CO')}</div>
+            <div><strong>Auxiliar responsable:</strong> ${UI.escapeHtml(auxEnt1Obj.nombre || '—')} · CC ${UI.escapeHtml(auxEnt1Obj.cedula || '—')}</div>
+            <div><strong>Despachó:</strong> ${UI.escapeHtml(auxDespObj.nombre || '—')}</div>
+            <div><strong>Vehículo:</strong> ${UI.escapeHtml(placaTxt)}</div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table" style="font-size:.85rem">
+              <thead><tr>
+                <th>Zona</th><th>Tipo</th><th style="text-align:right">Liberado</th>
+                ${hayAjustes ? '<th>Ajustes</th>' : ''}
+                <th style="text-align:right">Final</th>
+              </tr></thead>
+              <tbody>
+                ${detalle.map(d => {
+                  const partes = [];
+                  if (d.cantidad_reduccion) partes.push(`Red: -${d.cantidad_reduccion}`);
+                  if (d.cantidad_bajas)     partes.push(`Bajas: -${d.cantidad_bajas}`);
+                  if (d.cantidad_neg_leche) partes.push(`Neg: -${d.cantidad_neg_leche}`);
+                  return `<tr>
+                    <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(d.zona)}</td>
+                    <td>${UI.escapeHtml(tipoMap[d.tipo_id]?.nombre || d.tipo_id)}</td>
+                    <td style="text-align:right">${d.cantidad_liberada}</td>
+                    ${hayAjustes ? `<td style="font-size:.75rem;color:var(--gray-600)">${partes.length ? partes.join(' · ') : '—'}</td>` : ''}
+                    <td style="text-align:right;font-weight:700">${d.cantidad_final}</td>
+                  </tr>`;
+                }).join('')}
+                <tr style="background:var(--gray-100);font-weight:800">
+                  <td colspan="${hayAjustes ? 4 : 3}">Total canastillas entregadas</td>
+                  <td style="text-align:right">${totalFinal}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          ${despacho.firma_aux_entrega_1
+            ? `<div style="margin-top:1rem">
+                 <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma auxiliar de entrega</div>
+                 <img src="${despacho.firma_aux_entrega_1}" style="max-width:100%;max-height:140px;border:1px solid var(--border);border-radius:var(--radius-sm)" />
+               </div>`
+            : '<p class="text-muted text-sm" style="margin-top:1rem">Sin firma registrada</p>'}
         </div>
-        <div class="table-wrapper">
-          <table class="data-table" style="font-size:.85rem">
-            <thead><tr>
-              <th>Zona</th><th>Tipo</th><th style="text-align:right">Liberado</th>
-              <th style="text-align:right">Final</th>
-            </tr></thead>
-            <tbody>
-              ${detalle.map(d => `<tr>
-                <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(d.zona)}</td>
-                <td>${UI.escapeHtml(tipoMap[d.tipo_id]?.nombre || d.tipo_id)}</td>
-                <td style="text-align:right">${d.cantidad_liberada}</td>
-                <td style="text-align:right;font-weight:700">${d.cantidad_final}</td>
-              </tr>`).join('')}
-              <tr style="background:var(--gray-100);font-weight:800">
-                <td colspan="3">Total</td>
-                <td style="text-align:right">${totalFinal}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        ${despacho.firma_aux_entrega_1
-          ? `<div style="margin-top:1rem">
-               <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma aux. entrega</div>
-               <img src="${despacho.firma_aux_entrega_1}" style="max-width:100%;border:1px solid var(--border);border-radius:var(--radius-sm)" />
-             </div>`
-          : '<p class="text-muted text-sm" style="margin-top:1rem">Sin firma registrada</p>'}
+        <button type="button" class="btn btn-primary btn-block no-print" style="margin-top:1rem" onclick="window.print()">
+          🖨️ Imprimir / Guardar PDF
+        </button>
       `);
     } catch (err) {
       UI.toast('Error: ' + err.message, 'error');

@@ -101,6 +101,10 @@ const UI_MULA = (() => {
           <label>Placa de la mula</label>
           <input id="m-placa" class="form-control" type="text" autocapitalize="characters" required />
         </div>
+        <div class="form-group">
+          <label>Foto del formato Alpina (opcional)</label>
+          <input id="m-foto" class="form-control" type="file" accept="image/*" capture="environment" />
+        </div>
         <button type="submit" class="btn btn-primary btn-block" style="margin-top:1rem">Continuar a firma</button>
       </form>`,
     async () => {
@@ -109,11 +113,13 @@ const UI_MULA = (() => {
       const conductor = document.getElementById('m-conductor')?.value.trim();
       const cedula    = document.getElementById('m-cedula')?.value.trim();
       const placa     = document.getElementById('m-placa')?.value.trim().toUpperCase();
+      const fotoFile  = document.getElementById('m-foto')?.files?.[0] || null;
 
       if (!tipo || !cantidad || !conductor || !cedula || !placa) {
         UI.toast('Completa todos los campos', 'error'); return;
       }
 
+      const fotoFormato = fotoFile ? await _comprimirImagen(fotoFile) : null;
       UI.closeDrawer();
 
       const firmaLider     = await FIRMA.solicitarFirma(AUTH.getCurrentUser() || 'Lider', 'salida', label);
@@ -126,6 +132,7 @@ const UI_MULA = (() => {
           conductor_nombre:    conductor.toUpperCase(),
           conductor_cedula:    cedula,
           placa_mula:          placa,
+          foto_formato_url:    fotoFormato,
           firma_lider_url:     firmaLider     || null,
           firma_conductor_url: firmaConductor || null,
         });
@@ -135,6 +142,27 @@ const UI_MULA = (() => {
         UI.toast('Error: ' + err.message, 'error');
       }
       UI.setLoading(false);
+    });
+  }
+
+  function _comprimirImagen(file, maxWidth = 900) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width  = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = () => resolve(null);
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
     });
   }
 
@@ -196,6 +224,11 @@ const UI_CLIENTES = (() => {
       if (btnNuevo && !btnNuevo._bound) {
         btnNuevo._bound = true;
         btnNuevo.addEventListener('click', () => editarCliente(null));
+      }
+      const btnImp = document.getElementById('btn-importar-clientes');
+      if (btnImp && !btnImp._bound) {
+        btnImp._bound = true;
+        btnImp.addEventListener('click', () => abrirImportarClientes());
       }
     } catch (err) {
       bodyEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>${UI.escapeHtml(err.message)}</div></div>`;
@@ -299,5 +332,127 @@ const UI_CLIENTES = (() => {
     UI.setLoading(false);
   }
 
-  return { render, editarCliente, verKardex };
+  async function abrirImportarClientes() {
+    UI.openDrawer('Importar clientes (Excel)', () => `
+      <p class="text-muted text-sm" style="margin-bottom:.75rem">
+        Sube un archivo <strong>.xlsx</strong> con columnas:
+        <code>Codigo</code> (o <code>Cod_Clte</code>), <code>Nombre</code>, <code>Zona</code>, <code>Ciudad</code>,
+        <code>Estado</code> (activo/inactivo) y opcionalmente saldos iniciales (<code>Grande</code>, <code>Mediana</code>, <code>Pequena</code>).
+      </p>
+      <div class="form-group">
+        <input id="cl-excel-file" class="form-control" type="file" accept=".xlsx,.xls" />
+      </div>
+      <div id="cl-excel-preview" class="hidden" style="margin-bottom:1rem"></div>
+      <button type="button" id="btn-cl-importar-confirm" class="btn btn-primary btn-block" disabled>
+        Importar clientes
+      </button>
+    `, null);
+
+    setTimeout(() => {
+      const fileEl = document.getElementById('cl-excel-file');
+      const prevEl = document.getElementById('cl-excel-preview');
+      const btnEl  = document.getElementById('btn-cl-importar-confirm');
+      let parsedRows = [];
+
+      const norm = v => String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+      fileEl?.addEventListener('change', async () => {
+        const f = fileEl.files?.[0];
+        if (!f) return;
+        try {
+          const buf = await f.arrayBuffer();
+          const wb  = XLSX.read(buf, { type: 'array' });
+          const ws  = wb.Sheets[wb.SheetNames[0]];
+          const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+          if (!raw.length) { UI.toast('Archivo vacío', 'error'); return; }
+
+          parsedRows = raw.map(row => {
+            const m = {};
+            Object.keys(row).forEach(k => { m[norm(k)] = row[k]; });
+            const codigo = String(m['codigo'] || m['cod_clte'] || m['codigo de cliente'] || '').trim();
+            const nombre = String(m['nombre'] || m['nombre del punto de venta'] || m['punto de venta'] || m['cliente'] || '').trim().toUpperCase();
+            const zona   = String(m['zona'] || m['ruta'] || m['zona o ruta'] || '').trim();
+            const ciudad = String(m['ciudad'] || '').trim();
+            const estRaw = norm(m['estado'] ?? 'activo');
+            const activo = estRaw !== 'inactivo' && estRaw !== 'false' && estRaw !== '0' && estRaw !== 'no';
+            const autRaw = norm(m['autorizado'] ?? 'si');
+            const autorizado = autRaw !== 'no' && autRaw !== 'false' && autRaw !== '0';
+            const sGrande  = parseInt(m['grande'] || m['grandes'] || '0', 10) || 0;
+            const sMediana = parseInt(m['mediana'] || m['medianas'] || '0', 10) || 0;
+            const sPequena = parseInt(m['pequena'] || m['pequenas'] || '0', 10) || 0;
+            return { codigo, nombre, zona, ciudad, activo, autorizado, sGrande, sMediana, sPequena };
+          }).filter(r => r.nombre);
+
+          if (!parsedRows.length) {
+            UI.toast('No se encontraron filas con columna Nombre', 'error');
+            return;
+          }
+
+          prevEl.classList.remove('hidden');
+          prevEl.innerHTML = `<div class="alert-banner alert-info">
+            Listos para importar: <strong>${parsedRows.length}</strong> clientes.
+          </div>`;
+          btnEl.disabled = false;
+        } catch (err) {
+          UI.toast('Error leyendo Excel: ' + err.message, 'error');
+        }
+      });
+
+      btnEl?.addEventListener('click', async () => {
+        if (!parsedRows.length) return;
+        UI.setLoading(true);
+        try {
+          const existentes = await DB_CARGUE.getClientes(false);
+          const porCodigo  = {};
+          existentes.forEach(c => { if (c.codigo) porCodigo[c.codigo] = c; });
+
+          let creados = 0, actualizados = 0;
+          for (const r of parsedRows) {
+            let cliId = null;
+            if (r.codigo && porCodigo[r.codigo]) {
+              const upd = await DB_CARGUE.actualizarCliente(porCodigo[r.codigo].id, {
+                nombre: r.nombre, zona: r.zona || null, ciudad: r.ciudad || null,
+                activo: r.activo, autorizado_prestamo: r.autorizado,
+              });
+              cliId = upd?.id || porCodigo[r.codigo].id;
+              actualizados++;
+            } else {
+              const nuevo = await DB_CARGUE.crearCliente({
+                codigo: r.codigo || null, nombre: r.nombre,
+                zona: r.zona || null, ciudad: r.ciudad || null,
+                autorizado_prestamo: r.autorizado,
+              });
+              cliId = nuevo?.id;
+              if (cliId && !r.activo) await DB_CARGUE.actualizarCliente(cliId, { activo: false });
+              creados++;
+            }
+
+            if (cliId) {
+              const saldos = [
+                ['grande', r.sGrande],
+                ['mediana', r.sMediana],
+                ['pequena', r.sPequena],
+              ];
+              for (const [tipoId, cant] of saldos) {
+                if (cant > 0) {
+                  await DB_CARGUE.agregarKardex({
+                    cliente_id: cliId, tipo_id: tipoId, tipo_movimiento: 'saldo_inicial',
+                    cantidad: cant, notas: 'Importación inicial Excel',
+                  });
+                }
+              }
+            }
+          }
+          UI.toast(`Importación lista: ${creados} creados, ${actualizados} actualizados`, 'success');
+          UI.closeDrawer();
+          await render();
+        } catch (err) {
+          UI.toast('Error importando clientes: ' + err.message, 'error');
+        }
+        UI.setLoading(false);
+      });
+    }, 100);
+  }
+
+  return { render, editarCliente, verKardex, abrirImportarClientes };
 })();

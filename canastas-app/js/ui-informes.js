@@ -27,6 +27,8 @@ const UI_INFORMES = (() => {
       if (tipo === 'faltantes-auxiliar') await _informeFaltantes(bodyEl);
       if (tipo === 'kardex-cliente')     await _informeKardex(bodyEl);
       if (tipo === 'cumplimiento-dia')   await _informeCumplimiento(bodyEl);
+      if (tipo === 'novedades-arrume')   await _informeNovedadesArrume(bodyEl);
+      if (tipo === 'diferencias-cargue') await _informeDiferenciasCargue(bodyEl);
     } catch (err) {
       bodyEl.innerHTML = `<p style="color:var(--danger);padding:1rem">${UI.escapeHtml(err.message)}</p>`;
     }
@@ -34,15 +36,40 @@ const UI_INFORMES = (() => {
   }
 
   async function _informeInventario(el) {
-    const [tipos, faltantes] = await Promise.all([DB.getTipos(), DB_CARGUE.getFaltantes()]);
-    const tipoMap = {};
-    tipos.forEach(t => { tipoMap[t.id] = t; });
+    const [tipos, faltantes, despachosRuta, kardexAll, mulaAll] = await Promise.all([
+      DB.getTipos(),
+      DB_CARGUE.getFaltantes(),
+      DB.api('GET', '/despachos?estado=eq.en_ruta&select=id'),
+      DB.api('GET', '/kardex_cliente?select=tipo_id,cantidad'),
+      DB_CARGUE.getMulaRegistros(),
+    ]);
+
+    const enRuta = {};
+    if (despachosRuta && despachosRuta.length) {
+      const ids = despachosRuta.map(d => encodeURIComponent(d.id)).join(',');
+      const detRuta = await DB.api('GET', `/despacho_detalle?despacho_id=in.(${ids})&select=tipo_id,cantidad_final`);
+      (detRuta || []).forEach(d => {
+        enRuta[d.tipo_id] = (enRuta[d.tipo_id] || 0) + (d.cantidad_final || 0);
+      });
+    }
+
+    const enClientes = {};
+    (kardexAll || []).forEach(k => {
+      enClientes[k.tipo_id] = (enClientes[k.tipo_id] || 0) + (k.cantidad || 0);
+    });
+
+    const saldoMula = {};
+    (mulaAll || []).forEach(m => {
+      const s = m.sentido === 'recibo' ? 1 : -1;
+      saldoMula[m.tipo_id] = (saldoMula[m.tipo_id] || 0) + s * (m.cantidad || 0);
+    });
+
     const cobrados = {};
     faltantes.filter(f => f.estado === 'descontado').forEach(f => {
       cobrados[f.tipo_id] = (cobrados[f.tipo_id] || 0) + f.cantidad;
     });
     const pendFalt = {};
-    faltantes.filter(f => ['pendiente','aprobado'].includes(f.estado)).forEach(f => {
+    faltantes.filter(f => ['pendiente','aprobado','en_disputa'].includes(f.estado)).forEach(f => {
       pendFalt[f.tipo_id] = (pendFalt[f.tipo_id] || 0) + f.cantidad;
     });
 
@@ -50,13 +77,19 @@ const UI_INFORMES = (() => {
       <div class="card-title">Inventario total por tipo</div>
       <div class="table-wrapper"><table class="data-table">
         <thead><tr>
-          <th>Tipo</th><th>Dueno</th>
-          <th style="text-align:right">Faltantes pendientes</th>
-          <th style="text-align:right">Cobrados (descontados)</th>
+          <th>Tipo</th><th>Dueño</th>
+          <th style="text-align:right">En ruta</th>
+          <th style="text-align:right">En clientes</th>
+          <th style="text-align:right">Saldo Alpina</th>
+          <th style="text-align:right">Falt. pend.</th>
+          <th style="text-align:right">Cobrados</th>
         </tr></thead>
         <tbody>${tipos.map(t => `<tr>
           <td><strong>${UI.escapeHtml(t.nombre)}</strong></td>
           <td>${UI.escapeHtml(t.dueno)}</td>
+          <td style="text-align:right;font-weight:700">${enRuta[t.id] || 0}</td>
+          <td style="text-align:right;font-weight:700">${enClientes[t.id] || 0}</td>
+          <td style="text-align:right">${t.dueno === 'Alpina' ? (saldoMula[t.id] || 0) : '—'}</td>
           <td style="text-align:right;color:var(--warning)">${pendFalt[t.id] || 0}</td>
           <td style="text-align:right;color:var(--danger)">${cobrados[t.id] || 0}</td>
         </tr>`).join('')}</tbody>
@@ -202,6 +235,69 @@ const UI_INFORMES = (() => {
         <div class="kpi-card" style="border-left-color:var(--danger)"><div class="kpi-label">Con faltante</div><div class="kpi-value">${ed.cerrado_con_faltante}</div></div>
         <div class="kpi-card" style="border-left-color:var(--warning)"><div class="kpi-label">En disputa</div><div class="kpi-value">${ed.en_disputa}</div></div>
       </div>
+    </div>`;
+  }
+
+  async function _informeNovedadesArrume(el) {
+    const [verifs, progs] = await Promise.all([
+      DB.api('GET', '/verificaciones?tiene_novedad=eq.true&order=fecha_hora.desc&limit=100'),
+      DB.api('GET', '/programacion_zona?select=id,zona,fecha_operacion&limit=500'),
+    ]);
+    const progMap = {};
+    (progs || []).forEach(p => { progMap[p.id] = p; });
+
+    el.innerHTML = `<div class="card">
+      <div class="card-title">Novedades de arrume</div>
+      ${!(verifs && verifs.length)
+        ? '<p class="text-muted text-sm">Sin novedades registradas.</p>'
+        : `<div class="table-wrapper"><table class="data-table" style="font-size:.82rem">
+            <thead><tr><th>Fecha</th><th>Zona</th><th>Tipo novedad</th><th>Descripción</th></tr></thead>
+            <tbody>${verifs.map(v => {
+              const p = progMap[v.programacion_id] || {};
+              return `<tr>
+                <td>${new Date(v.fecha_hora).toLocaleDateString('es-CO')}</td>
+                <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(p.zona || '—')}</td>
+                <td>${UI.escapeHtml(v.tipo_novedad || '—')}</td>
+                <td>${UI.escapeHtml(v.descripcion_novedad || '—')}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table></div>`}
+    </div>`;
+  }
+
+  async function _informeDiferenciasCargue(el) {
+    const [detalles, tipos] = await Promise.all([
+      DB.api('GET', '/despacho_detalle?order=id.desc&limit=200'),
+      DB.getTipos(),
+    ]);
+    const tipoMap = {};
+    tipos.forEach(t => { tipoMap[t.id] = t; });
+
+    const conDif = (detalles || []).filter(d =>
+      (d.cantidad_reduccion || 0) > 0 || (d.cantidad_bajas || 0) > 0 || (d.cantidad_neg_leche || 0) > 0
+    );
+
+    el.innerHTML = `<div class="card">
+      <div class="card-title">Diferencias de cargue</div>
+      ${!conDif.length
+        ? '<p class="text-muted text-sm">Sin reducciones, bajas o negociaciones registradas.</p>'
+        : `<div class="table-wrapper"><table class="data-table" style="font-size:.82rem">
+            <thead><tr>
+              <th>Zona</th><th>Tipo</th>
+              <th style="text-align:right">Reducción</th>
+              <th style="text-align:right">Bajas</th>
+              <th style="text-align:right">Neg. leche</th>
+              <th>Documento</th>
+            </tr></thead>
+            <tbody>${conDif.map(d => `<tr>
+              <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(d.zona)}</td>
+              <td>${UI.escapeHtml(tipoMap[d.tipo_id]?.nombre || d.tipo_id)}</td>
+              <td style="text-align:right">${d.cantidad_reduccion || 0}</td>
+              <td style="text-align:right">${d.cantidad_bajas || 0}</td>
+              <td style="text-align:right">${d.cantidad_neg_leche || 0}</td>
+              <td>${UI.escapeHtml(d.documento_soporte || '—')}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>`}
     </div>`;
   }
 
