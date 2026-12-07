@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F4C81" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Verificación Mercaderistas · Canastillas TYM</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --brand: #0F4C81;
+      --brand-dark: #08335C;
+      --brand-light: #E8F1FB;
+      --success: #0E9E5B;
+      --success-light: #D1FAE5;
+      --warning: #C97A00;
+      --warning-light: #FEF3C7;
+      --danger: #D92B2B;
+      --danger-light: #FEE2E2;
+      --gray-50: #F8FAFC;
+      --gray-100: #F1F5F9;
+      --gray-200: #E2E8F0;
+      --gray-500: #64748B;
+      --gray-700: #334155;
+      --gray-900: #0F172A;
+      --radius: 14px;
+      --radius-sm: 10px;
+    }
+    html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+      background: var(--gray-100);
+      color: var(--gray-900);
+      min-height: 100dvh;
+      padding-bottom: 2.5rem;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: linear-gradient(135deg, var(--brand-dark), var(--brand));
+      color: #fff; padding: .875rem 1rem;
+      display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+      box-shadow: 0 2px 10px rgba(0,0,0,.15);
+    }
+    .topbar-title { font-weight: 800; font-size: 1rem; line-height: 1.2; }
+    .topbar-sub { font-size: .75rem; opacity: .82; }
+    .topbar-actions { display: flex; gap: .4rem; }
+    .btn-top {
+      border: 1px solid rgba(255,255,255,.35);
+      background: rgba(255,255,255,.14);
+      color: #fff; border-radius: 8px; padding: .45rem .7rem;
+      font-size: .8rem; font-weight: 700; cursor: pointer;
+    }
+
+    .container { max-width: 560px; margin: 0 auto; padding: 1rem; }
+
+    .login-wrap {
+      min-height: 100dvh;
+      background: linear-gradient(145deg, var(--brand-dark) 0%, var(--brand) 65%, #1565A8 100%);
+      display: flex; align-items: center; justify-content: center; padding: 1.25rem;
+    }
+    .login-card {
+      width: 100%; max-width: 390px;
+      background: #fff; border-radius: 18px; padding: 1.75rem 1.35rem;
+      box-shadow: 0 16px 40px rgba(0,0,0,.22);
+    }
+    .login-logo { font-size: 2.5rem; text-align: center; margin-bottom: .5rem; }
+    .login-title { text-align: center; font-size: 1.25rem; font-weight: 900; color: var(--brand-dark); }
+    .login-sub { text-align: center; font-size: .85rem; color: var(--gray-500); margin: .25rem 0 1.25rem; }
+
+    .card {
+      background: #fff; border-radius: var(--radius); padding: 1rem;
+      box-shadow: 0 2px 8px rgba(15,23,42,.06);
+      border: 1px solid var(--gray-200);
+      margin-bottom: .875rem;
+    }
+    .card-title { font-size: .95rem; font-weight: 800; color: var(--gray-900); margin-bottom: .75rem; }
+    .label { display: block; font-size: .8rem; font-weight: 700; color: var(--gray-700); margin-bottom: .35rem; }
+    .input {
+      width: 100%; padding: .7rem .85rem;
+      border: 1.5px solid var(--gray-200); border-radius: var(--radius-sm);
+      font-size: .95rem; background: #fff; color: var(--gray-900); outline: none;
+    }
+    .input:focus { border-color: var(--brand); }
+    .form-group { margin-bottom: .85rem; }
+
+    .seg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+    .seg-btn {
+      padding: .65rem .4rem; border-radius: var(--radius-sm);
+      border: 1.5px solid var(--gray-200); background: var(--gray-50);
+      font-size: .84rem; font-weight: 700; color: var(--gray-700); cursor: pointer;
+    }
+    .seg-btn.active { background: var(--brand-light); border-color: var(--brand); color: var(--brand-dark); }
+
+    .qty-box { display: flex; align-items: center; gap: .5rem; }
+    .qty-btn {
+      width: 48px; height: 48px; border-radius: var(--radius-sm);
+      border: 1.5px solid var(--gray-200); background: var(--gray-50);
+      font-size: 1.35rem; font-weight: 800; color: var(--brand-dark); cursor: pointer;
+    }
+    .qty-input {
+      flex: 1; text-align: center; font-size: 1.25rem; font-weight: 800;
+      padding: .55rem; border: 1.5px solid var(--gray-200); border-radius: var(--radius-sm);
+    }
+
+    .cli-list {
+      max-height: 210px; overflow-y: auto;
+      border: 1.5px solid var(--gray-200); border-radius: var(--radius-sm);
+      margin-top: .4rem; background: #fff;
+    }
+    .cli-item {
+      padding: .65rem .75rem; border-bottom: 1px solid var(--gray-100);
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+    }
+    .cli-item:last-child { border-bottom: none; }
+    .cli-name { font-size: .88rem; font-weight: 700; color: var(--gray-900); }
+    .cli-meta { font-size: .74rem; color: var(--gray-500); }
+    .cli-selected-box {
+      display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+      padding: .65rem .8rem; border-radius: var(--radius-sm);
+      background: var(--brand-light); border: 1.5px solid var(--brand);
+    }
+
+    .comp-box {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem;
+      margin-bottom: .85rem;
+    }
+    .comp-kpi {
+      background: var(--gray-50); border: 1px solid var(--gray-200);
+      border-radius: var(--radius-sm); padding: .55rem .45rem; text-align: center;
+    }
+    .comp-kpi-lbl { font-size: .7rem; color: var(--gray-500); font-weight: 700; }
+    .comp-kpi-val { font-size: 1.25rem; font-weight: 900; margin-top: .15rem; }
+
+    .btn-primary {
+      width: 100%; padding: .9rem 1rem; border: none; border-radius: var(--radius-sm);
+      background: var(--brand); color: #fff; font-size: 1rem; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-secondary {
+      padding: .5rem .8rem; border: 1.5px solid var(--gray-200); border-radius: var(--radius-sm);
+      background: #fff; color: var(--gray-700); font-size: .82rem; font-weight: 700; cursor: pointer;
+    }
+
+    .badge {
+      display: inline-block; padding: .2rem .55rem; border-radius: 999px;
+      font-size: .72rem; font-weight: 800;
+    }
+    .badge-green { background: var(--success-light); color: #065F46; }
+    .badge-red   { background: var(--danger-light); color: #991B1B; }
+    .badge-warn  { background: var(--warning-light); color: #92400E; }
+
+    .reg-item {
+      padding: .7rem .75rem; border-radius: var(--radius-sm);
+      background: var(--gray-50); border: 1px solid var(--gray-200);
+      margin-bottom: .5rem;
+    }
+
+    .toast {
+      position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
+      z-index: 999; padding: .75rem 1.1rem; border-radius: 10px;
+      color: #fff; font-size: .9rem; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0,0,0,.22); max-width: 92vw; text-align: center;
+    }
+    .toast-ok  { background: var(--success); }
+    .toast-err { background: var(--danger); }
+    .toast-inf { background: var(--brand); }
+  </style>
+</head>
+<body>
+
+<!-- ── LOGIN POR CÉDULA ── -->
+<div id="view-login" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">🛒</div>
+    <div class="login-title">Verificación en Punto</div>
+    <div class="login-sub">Módulo de mercaderistas · Control de Canastillas TYM</div>
+    <form id="login-form">
+      <div class="form-group">
+        <label class="label" for="inp-cedula">Número de cédula</label>
+        <input id="inp-cedula" class="input" type="tel" inputmode="numeric" placeholder="Ej: 41941302" required autocomplete="off" />
+      </div>
+      <button id="btn-login" type="submit" class="btn-primary">Ingresar</button>
+    </form>
+  </div>
+</div>
+
+<!-- ── APP PRINCIPAL ── -->
+<div id="view-app" class="hidden">
+  <header class="topbar">
+    <div>
+      <div class="topbar-title" id="hdr-nombre">Mercaderista</div>
+      <div class="topbar-sub">Verificación en punto vs auxiliar</div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-refresh" class="btn-top" type="button">🔄</button>
+      <button id="btn-logout" class="btn-top" type="button">Salir</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Fecha -->
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:.75rem">
+      <label class="label" for="inp-fecha" style="margin:0">Fecha de operación</label>
+      <input id="inp-fecha" class="input" type="date" style="max-width:170px;padding:.45rem .65rem" />
+    </div>
+
+    <!-- Formulario de verificación -->
+    <div class="card">
+      <div class="card-title">Verificar punto de venta</div>
+
+      <div class="form-group">
+        <label class="label">1. Punto de venta / Cliente</label>
+        <div id="cli-selected-wrap" class="hidden"></div>
+        <div id="cli-search-wrap">
+          <input id="inp-cli-search" class="input" type="search" placeholder="🔍 Buscar punto por nombre, código o zona..." autocomplete="off" />
+          <div id="cli-list" class="cli-list hidden"></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="label">2. Tipo de canastilla</label>
+        <div id="tipos-grid" class="seg-grid"></div>
+      </div>
+
+      <!-- Comparativo Auxiliar vs Punto -->
+      <div id="comp-panel" class="hidden">
+        <div class="comp-box">
+          <div class="comp-kpi">
+            <div class="comp-kpi-lbl">Validó Auxiliar</div>
+            <div class="comp-kpi-val" id="val-aux" style="color:var(--brand)">0</div>
+          </div>
+          <div class="comp-kpi">
+            <div class="comp-kpi-lbl">Llegaron Punto</div>
+            <div class="comp-kpi-val" id="val-punto" style="color:var(--gray-900)">0</div>
+          </div>
+          <div class="comp-kpi">
+            <div class="comp-kpi-lbl">Diferencia</div>
+            <div class="comp-kpi-val" id="val-dif">0</div>
+          </div>
+        </div>
+        <div id="aux-detalle-txt" style="font-size:.76rem;color:var(--gray-500);margin-bottom:.75rem"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="label">3. Cantidad que llegó al punto</label>
+        <div class="qty-box">
+          <button type="button" id="btn-qty-minus" class="qty-btn">−</button>
+          <input id="inp-qty" class="qty-input" type="number" min="0" value="0" inputmode="numeric" />
+          <button type="button" id="btn-qty-plus" class="qty-btn">+</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="label" for="inp-obs">4. Observación <span style="font-weight:400;color:var(--gray-500)">(opcional)</span></label>
+        <input id="inp-obs" class="input" type="text" placeholder="Ej: Llegaron 2 menos o 1 dañada" />
+      </div>
+
+      <button id="btn-guardar" type="button" class="btn-primary">✓ Guardar verificación</button>
+    </div>
+
+    <!-- Comparativo del día -->
+    <div class="card">
+      <div class="card-title">Comparativo verificado del día</div>
+      <div id="verif-lista"></div>
+    </div>
+  </main>
+</div>
+
+<div id="toast-el" class="toast hidden"></div>
+
+<script>
+(() => {
+  const SUPABASE_URL  = 'https://oghprxgonszqtoslreod.supabase.co';
+  const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9naHByeGdvbnN6cXRvc2xyZW9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MzE4NjYsImV4cCI6MjEwMDIwNzg2Nn0.tXmRLkAXjXl2w2mRhm8IYgkmBm5qfoUtijLT6Mjf2j4';
+  const SESSION_KEY   = 'tym_mercaderista_session';
+
+  let _merc       = null;
+  let _clientes   = [];
+  let _tipos      = [];
+  let _clienteSel = null;
+  let _tipoSel    = '';
+  let _auxCant    = 0;
+  let _toastTimer = null;
+
+  async function api(method, path, body = null) {
+    const headers = {
+      'apikey': SUPABASE_ANON,
+      'Authorization': 'Bearer ' + SUPABASE_ANON,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation',
+    };
+    const opts = { method, headers };
+    if (body !== null) opts.body = JSON.stringify(body);
+    const res = await fetch(SUPABASE_URL + '/rest/v1' + path, opts);
+    const text = await res.text();
+    if (!res.ok) {
+      let msg = text;
+      try { msg = JSON.parse(text).message || text; } catch {}
+      throw new Error(msg || 'Error de servidor');
+    }
+    if (!text) return null;
+    try { return JSON.parse(text); } catch { return text; }
+  }
+
+  function esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function norm(str) {
+    return String(str || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function toast(msg, type = 'inf') {
+    const el = document.getElementById('toast-el');
+    el.textContent = msg;
+    el.className = `toast toast-${type}`;
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+
+  function hoyISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getSession() {
+    try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
+  }
+  function saveSession(m) { localStorage.setItem(SESSION_KEY, JSON.stringify(m)); }
+  function logout() {
+    localStorage.removeItem(SESSION_KEY);
+    _merc = null;
+    document.getElementById('view-app').classList.add('hidden');
+    document.getElementById('view-login').classList.remove('hidden');
+    document.getElementById('inp-cedula').value = '';
+  }
+
+  async function loginConCedula(cedula) {
+    const c = (cedula || '').replace(/[\s.]/g, '').trim();
+    if (!c) throw new Error('Ingresa tu cédula');
+    const data = await api('GET', `/mercaderistas?cedula=eq.${encodeURIComponent(c)}&activo=eq.true&limit=1`);
+    if (!data || !data.length) throw new Error('Cédula no encontrada o mercaderista inactiva');
+    _merc = data[0];
+    saveSession(_merc);
+    await iniciarApp();
+  }
+
+  async function iniciarApp() {
+    document.getElementById('view-login').classList.add('hidden');
+    document.getElementById('view-app').classList.remove('hidden');
+    document.getElementById('hdr-nombre').textContent = _merc.nombre + (_merc.zona ? ` · Zona ${_merc.zona}` : '');
+    const fechaEl = document.getElementById('inp-fecha');
+    if (!fechaEl.value) fechaEl.value = hoyISO();
+    await cargarDatos();
+  }
+
+  async function cargarDatos() {
+    try {
+      const fecha = document.getElementById('inp-fecha').value || hoyISO();
+      const [clientes, tipos, verifs] = await Promise.all([
+        api('GET', '/clientes?activo=eq.true&order=nombre.asc'),
+        api('GET', '/tipos_canastilla?activo=eq.true&order=nombre.asc'),
+        api('GET', `/verificaciones_mercaderista?fecha_operacion=eq.${fecha}&order=created_at.desc`),
+      ]);
+      _clientes = clientes || [];
+      _tipos    = tipos || [];
+      renderTipos();
+      renderVerificaciones(verifs || []);
+      if (_clienteSel) await cargarComparativoCliente();
+    } catch (err) {
+      toast('Error: ' + err.message, 'err');
+    }
+  }
+
+  function renderTipos() {
+    const grid = document.getElementById('tipos-grid');
+    if (!_tipoSel && _tipos.length) _tipoSel = _tipos[0].id;
+    grid.innerHTML = _tipos.map(t => `
+      <button type="button" class="seg-btn ${t.id === _tipoSel ? 'active' : ''}" data-tipo="${esc(t.id)}">
+        ${esc(t.nombre)}
+      </button>`).join('');
+    grid.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        _tipoSel = btn.dataset.tipo;
+        renderTipos();
+        if (_clienteSel) await cargarComparativoCliente();
+      });
+    });
+  }
+
+  function _zonaCoincide(zonaCliente, zonaMerc) {
+    if (!zonaMerc) return true;
+    if (!zonaCliente) return false;
+    const zc = norm(zonaCliente);
+    const zm = norm(zonaMerc);
+    if (zc === zm) return true;
+    const zcNum = zc.replace(/^[a-z]+/, '');
+    const zmNum = zm.replace(/^[a-z]+/, '');
+    return !!(zcNum && zmNum && zcNum === zmNum);
+  }
+
+  function renderClientesLista(filtro = '') {
+    const listEl = document.getElementById('cli-list');
+    const q = norm(filtro);
+    const base = _merc?.zona
+      ? _clientes.filter(c => _zonaCoincide(c.zona, _merc.zona))
+      : _clientes;
+    const ordenados = [...base].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+    const items = q
+      ? ordenados.filter(c => norm(`${c.nombre} ${c.codigo || ''} ${c.zona || ''} ${c.ciudad || ''}`).includes(q))
+      : ordenados.slice(0, 50);
+
+    if (!items.length) {
+      listEl.innerHTML = `<div style="padding:.75rem;text-align:center;color:var(--gray-500);font-size:.85rem">No hay clientes en tu zona (${esc(_merc?.zona || '—')})</div>`;
+      listEl.classList.remove('hidden');
+      return;
+    }
+
+    listEl.innerHTML = items.slice(0, 40).map(c => `
+      <div class="cli-item" data-id="${esc(c.id)}">
+        <div>
+          <div class="cli-name">${esc(c.nombre)}</div>
+          <div class="cli-meta">${esc(c.codigo || 'S/C')}${c.zona ? ' · Zona ' + esc(c.zona) : ''}${c.ciudad ? ' · ' + esc(c.ciudad) : ''}</div>
+        </div>
+      </div>`).join('');
+    listEl.classList.remove('hidden');
+
+    listEl.querySelectorAll('.cli-item').forEach(row => {
+      row.addEventListener('click', async () => {
+        const c = _clientes.find(x => x.id === row.dataset.id);
+        if (!c) return;
+        _clienteSel = c;
+        mostrarClienteSeleccionado();
+        await cargarComparativoCliente();
+      });
+    });
+  }
+
+  function mostrarClienteSeleccionado() {
+    const wrap   = document.getElementById('cli-selected-wrap');
+    const search = document.getElementById('cli-search-wrap');
+    const panel  = document.getElementById('comp-panel');
+    if (_clienteSel) {
+      wrap.innerHTML = `
+        <div class="cli-selected-box">
+          <div>
+            <div class="cli-name">${esc(_clienteSel.nombre)}</div>
+            <div class="cli-meta">${esc(_clienteSel.codigo || 'S/C')}${_clienteSel.zona ? ' · Zona ' + esc(_clienteSel.zona) : ''}</div>
+          </div>
+          <button type="button" id="btn-cambiar-cli" class="btn-secondary" style="padding:.35rem .6rem;font-size:.78rem">Cambiar</button>
+        </div>`;
+      wrap.classList.remove('hidden');
+      search.classList.add('hidden');
+      panel.classList.remove('hidden');
+      document.getElementById('btn-cambiar-cli').addEventListener('click', () => {
+        _clienteSel = null;
+        mostrarClienteSeleccionado();
+      });
+    } else {
+      wrap.classList.add('hidden');
+      search.classList.remove('hidden');
+      panel.classList.add('hidden');
+      document.getElementById('inp-cli-search').value = '';
+      document.getElementById('cli-list').classList.add('hidden');
+    }
+  }
+
+  async function cargarComparativoCliente() {
+    if (!_clienteSel || !_tipoSel) return;
+    const fecha = document.getElementById('inp-fecha').value || hoyISO();
+    const desde = `${fecha}T00:00:00`;
+    const hasta = `${fecha}T23:59:59`;
+
+    try {
+      const comps = await api(
+        'GET',
+        `/comprobantes_calle?cliente_id=eq.${encodeURIComponent(_clienteSel.id)}&tipo_id=eq.${encodeURIComponent(_tipoSel)}&fecha_hora=gte.${encodeURIComponent(desde)}&fecha_hora=lte.${encodeURIComponent(hasta)}`
+      );
+
+      let prestamos = 0, recuperaciones = 0;
+      (comps || []).forEach(c => {
+        if (c.tipo_movimiento === 'prestamo') prestamos += c.cantidad || 0;
+        else if (c.tipo_movimiento === 'recuperacion') recuperaciones += c.cantidad || 0;
+      });
+
+      _auxCant = prestamos;
+      document.getElementById('val-aux').textContent = _auxCant;
+      document.getElementById('aux-detalle-txt').textContent =
+        `Registros del auxiliar hoy: ${prestamos} préstamo(s)` +
+        (recuperaciones > 0 ? ` · ${recuperaciones} recuperación(es)` : '');
+      actualizarDiferencia();
+    } catch (err) {
+      toast('Error consultando auxiliar: ' + err.message, 'err');
+    }
+  }
+
+  function actualizarDiferencia() {
+    const punto = Math.max(0, parseInt(document.getElementById('inp-qty').value || '0', 10) || 0);
+    const dif   = punto - _auxCant;
+    document.getElementById('val-punto').textContent = punto;
+    const difEl = document.getElementById('val-dif');
+    difEl.textContent = dif === 0 ? '✓ 0' : (dif > 0 ? `+${dif}` : `${dif}`);
+    difEl.style.color = dif === 0 ? 'var(--success)' : 'var(--danger)';
+  }
+
+  function renderVerificaciones(lista) {
+    const el = document.getElementById('verif-lista');
+    if (!lista.length) {
+      el.innerHTML = '<div style="text-align:center;color:var(--gray-500);font-size:.85rem;padding:.5rem">Sin verificaciones registradas para esta fecha.</div>';
+      return;
+    }
+    const cliMap = {};
+    _clientes.forEach(c => { cliMap[c.id] = c.nombre; });
+    const tipoMap = {};
+    _tipos.forEach(t => { tipoMap[t.id] = t.nombre; });
+
+    el.innerHTML = lista.map(v => {
+      const dif = v.diferencia || 0;
+      const badgeCls = dif === 0 ? 'badge-green' : 'badge-red';
+      const difTxt   = dif === 0 ? '✓ Cuadra' : `Dif: ${dif > 0 ? '+' : ''}${dif}`;
+      return `
+        <div class="reg-item">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem">
+            <div>
+              <div style="font-weight:800;font-size:.88rem">${esc(cliMap[v.cliente_id] || 'Cliente')}</div>
+              <div style="font-size:.76rem;color:var(--gray-500)">
+                ${esc(tipoMap[v.tipo_id] || v.tipo_id)} · Aux: <strong>${v.cantidad_aux}</strong> · Punto: <strong>${v.cantidad_punto}</strong>
+              </div>
+              ${v.observacion ? `<div style="font-size:.74rem;color:var(--gray-700);margin-top:.2rem">Nota: ${esc(v.observacion)}</div>` : ''}
+              <div style="font-size:.7rem;color:var(--gray-500);margin-top:.15rem">Verificó: ${esc(v.mercaderista_nombre)}</div>
+            </div>
+            <span class="badge ${badgeCls}">${difTxt}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  async function guardarVerificacion() {
+    if (!_clienteSel) { toast('Selecciona un punto de venta / cliente', 'err'); return; }
+    if (!_tipoSel) { toast('Selecciona el tipo de canastilla', 'err'); return; }
+
+    const fecha = document.getElementById('inp-fecha').value || hoyISO();
+    const punto = Math.max(0, parseInt(document.getElementById('inp-qty').value || '0', 10) || 0);
+    const dif   = punto - _auxCant;
+    const obs   = document.getElementById('inp-obs').value.trim();
+
+    const btn = document.getElementById('btn-guardar');
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+    try {
+      await api('POST', '/verificaciones_mercaderista', {
+        fecha_operacion:     fecha,
+        mercaderista_nombre: _merc.nombre,
+        mercaderista_cedula: _merc.cedula || null,
+        cliente_id:          _clienteSel.id,
+        tipo_id:             _tipoSel,
+        cantidad_punto:      punto,
+        cantidad_aux:        _auxCant,
+        diferencia:          dif,
+        observacion:         obs || null,
+      });
+
+      toast(dif === 0 ? '✓ Verificación guardada (cuadra)' : `✓ Guardada con diferencia (${dif > 0 ? '+' : ''}${dif})`, dif === 0 ? 'ok' : 'inf');
+      _clienteSel = null;
+      mostrarClienteSeleccionado();
+      document.getElementById('inp-qty').value = '0';
+      document.getElementById('inp-obs').value = '';
+      await cargarDatos();
+    } catch (err) {
+      toast('Error: ' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✓ Guardar verificación';
+    }
+  }
+
+  // ── Eventos ──
+  document.getElementById('login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-login');
+    btn.disabled = true;
+    btn.textContent = 'Ingresando...';
+    try {
+      await loginConCedula(document.getElementById('inp-cedula').value);
+    } catch (err) {
+      toast(err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Ingresar';
+    }
+  });
+
+  document.getElementById('btn-logout').addEventListener('click', logout);
+  document.getElementById('btn-refresh').addEventListener('click', cargarDatos);
+  document.getElementById('inp-fecha').addEventListener('change', cargarDatos);
+
+  const searchInp = document.getElementById('inp-cli-search');
+  searchInp.addEventListener('focus', () => renderClientesLista(searchInp.value));
+  searchInp.addEventListener('input', () => renderClientesLista(searchInp.value));
+
+  document.getElementById('btn-qty-minus').addEventListener('click', () => {
+    const inp = document.getElementById('inp-qty');
+    inp.value = Math.max(0, (parseInt(inp.value || '0', 10) || 0) - 1);
+    actualizarDiferencia();
+  });
+  document.getElementById('btn-qty-plus').addEventListener('click', () => {
+    const inp = document.getElementById('inp-qty');
+    inp.value = (parseInt(inp.value || '0', 10) || 0) + 1;
+    actualizarDiferencia();
+  });
+  document.getElementById('inp-qty').addEventListener('input', actualizarDiferencia);
+  document.getElementById('btn-guardar').addEventListener('click', guardarVerificacion);
+
+  const sesion = getSession();
+  if (sesion?.nombre) {
+    _merc = sesion;
+    iniciarApp();
+  }
+})();
+</script>
+</body>
+</html>

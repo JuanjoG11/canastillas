@@ -190,7 +190,7 @@ const UI_CARGUE = (() => {
         const red      = Math.max(0, parseInt(aj.reduccion || '0', 10) || 0);
         const bajas    = Math.max(0, parseInt(aj.bajas     || '0', 10) || 0);
         const neg      = tipoId === 'grande' ? Math.max(0, parseInt(aj.neg_leche || '0', 10) || 0) : 0;
-        const cantFin  = cantLib - red - bajas - neg;
+        const cantFin  = cantLib - red + bajas - neg;
 
         if (cantFin < 0) {
           UI.toast(`Los ajustes en la zona ${cb.dataset.zona} superan lo liberado (${cantLib})`, 'error');
@@ -241,7 +241,7 @@ const UI_CARGUE = (() => {
             const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
             const aj       = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0 };
             const negVal   = esGrande ? (aj.neg_leche || 0) : 0;
-            const cantFin  = cantLib - (aj.reduccion || 0) - (aj.bajas || 0) - negVal;
+            const cantFin  = cantLib - (aj.reduccion || 0) + (aj.bajas || 0) - negVal;
             const tNombre  = tipoMap[tipoId]?.nombre || tipoId;
 
             return `
@@ -261,7 +261,7 @@ const UI_CARGUE = (() => {
                       value="${aj.reduccion || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
                   </div>
                   <div>
-                    <label style="font-size:.72rem;color:var(--gray-600);display:block">Bajas</label>
+                    <label style="font-size:.72rem;color:var(--gray-600);display:block">Bajas (+)</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
                       data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="bajas"
                       value="${aj.bajas || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
@@ -289,7 +289,7 @@ const UI_CARGUE = (() => {
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
 
           const aj = ajustes[id];
-          const fin = cantLib - aj.reduccion - aj.bajas - (esGrande ? aj.neg_leche : 0);
+          const fin = cantLib - aj.reduccion + aj.bajas - (esGrande ? aj.neg_leche : 0);
           const finEl = document.getElementById(`c-final-${id}`);
           if (finEl) {
             finEl.textContent = fin;
@@ -426,7 +426,7 @@ const UI_CARGUE = (() => {
                 ${detalle.map(d => {
                   const partes = [];
                   if (d.cantidad_reduccion) partes.push(`Red: -${d.cantidad_reduccion}`);
-                  if (d.cantidad_bajas)     partes.push(`Bajas: -${d.cantidad_bajas}`);
+                  if (d.cantidad_bajas)     partes.push(`Bajas: +${d.cantidad_bajas}`);
                   if (d.cantidad_neg_leche) partes.push(`Neg: -${d.cantidad_neg_leche}`);
                   return `<tr>
                     <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(d.zona)}</td>
