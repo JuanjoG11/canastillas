@@ -408,14 +408,14 @@ const UI_CUADRE = (() => {
 
         const textoFirmado =
           `AUTORIZACIÓN DE DESCUENTO POR NÓMINA\n\n` +
-          `Fecha: ${fechaHoy}\n` +
+          `Ciudad y fecha: Dosquebradas, ${fechaHoy}\n` +
           `Señores: TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. · NIT 900.973.932-9 · Gestión Humana\n\n` +
-          `Yo, ${auxObj.nombre || '______________________________'}, mayor de edad, identificado(a) con cédula de ciudadanía N.° ${auxObj.cedula || '______________'}, ` +
+          `Yo, ${auxObj.nombre || '—'}, mayor de edad, identificado(a) con cédula de ciudadanía N.° ${auxObj.cedula || '—'}, ` +
           `vinculado(a) a la empresa en el cargo de ${auxObj.cargo || 'Auxiliar de Entrega'}, autorizo de manera libre, voluntaria, expresa e irrevocable a ` +
           `TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. para descontar de mi salario la suma indicada abajo, conforme al artículo 149 del Código Sustantivo del Trabajo, ` +
           `modificado por el artículo 18 de la Ley 1429 de 2010.\n\n` +
           `Concepto del descuento: Faltante de canastillas${placaInfo}: ${detalleFalt}.${obsInfo}\n` +
-          `Valor total: $${totalValor.toLocaleString('es-CO')}\n` +
+          `Valor total: $${totalValor.toLocaleString('es-CO')} (${_numeroALetras(totalValor)} pesos m/cte.)\n` +
           `Periodicidad: Quincenal\n\n` +
           `Declaro que conozco y acepto el valor y el origen de la obligación. Entiendo que el descuento no podrá afectar el salario mínimo legal ni la parte de mi salario que la ley declara inembargable.\n` +
           `Terminación del contrato: si mi contrato de trabajo termina por cualquier causa antes de que la obligación esté pagada, autorizo a la empresa a descontar el saldo pendiente de mi liquidación final de salarios, prestaciones sociales, vacaciones e indemnizaciones, dentro de los límites que permite la ley.\n` +
@@ -489,6 +489,8 @@ const UI_CUADRE = (() => {
         : '';
       const obsTxt         = cuadre.observacion ? ` · Observaciones: ${cuadre.observacion}` : '';
 
+      const valorLetras  = _numeroALetras(totalVal);
+
       UI.openDrawer('Autorización de descuento', () => `
         <div id="doc-descuento-print" style="background:#fff;padding:.5rem">
           <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:.75rem;margin-bottom:1rem">
@@ -498,15 +500,15 @@ const UI_CUADRE = (() => {
           </div>
 
           <div style="font-size:.82rem;margin-bottom:.875rem;line-height:1.5">
-            <div><strong>Ciudad y fecha:</strong> ____________________ · ${UI.escapeHtml(fechaTxt)}</div>
+            <div><strong>Ciudad y fecha:</strong> Dosquebradas, ${UI.escapeHtml(fechaTxt)}</div>
             <div><strong>Señores:</strong> TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. · NIT 900.973.932-9 · Gestión Humana</div>
             <div><strong>Recibió en bodega:</strong> ${UI.escapeHtml(auxRecibo.nombre || '—')}</div>
           </div>
 
           <div style="font-size:.8rem;line-height:1.55;margin-bottom:.875rem;text-align:justify">
-            Yo, <strong>${UI.escapeHtml(auxEntrega.nombre || '______________________________')}</strong>, mayor de edad,
-            identificado(a) con cédula de ciudadanía N.° <strong>${UI.escapeHtml(auxEntrega.cedula || '______________')}</strong>
-            de ______________, y vinculado(a) a la empresa en el cargo de
+            Yo, <strong>${UI.escapeHtml(auxEntrega.nombre || '—')}</strong>, mayor de edad,
+            identificado(a) con cédula de ciudadanía N.° <strong>${UI.escapeHtml(auxEntrega.cedula || '—')}</strong>,
+            y vinculado(a) a la empresa en el cargo de
             <strong>${UI.escapeHtml(auxEntrega.cargo || 'Auxiliar de Entrega')}</strong>,
             autorizo de manera libre, voluntaria, expresa e irrevocable a <strong>TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</strong>
             para descontar de mi salario la suma que se indica abajo. Esta autorización se da conforme al artículo 149 del
@@ -515,9 +517,8 @@ const UI_CUADRE = (() => {
 
           <div style="padding:.625rem .75rem;background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:.8rem;line-height:1.55;margin-bottom:.875rem">
             <div><strong>Concepto del descuento:</strong> ${UI.escapeHtml(detalleFaltTxt ? `Faltante / daño de canastillas${placaTxt}: ${detalleFaltTxt}${obsTxt}` : `Cierre de ruta${placaTxt}${obsTxt}`)}</div>
-            <div><strong>Valor total:</strong> <strong style="color:var(--danger)">$${totalVal.toLocaleString('es-CO')}</strong> (en letras: ______________________________ pesos m/cte.)</div>
-            <div><strong>Número de cuotas:</strong> ______ &nbsp;·&nbsp; <strong>Valor de cada cuota:</strong> $______________</div>
-            <div><strong>Periodicidad:</strong> ☐ Quincenal &nbsp;☐ Mensual &nbsp;·&nbsp; <strong>Fecha primer descuento:</strong> ______________</div>
+            <div><strong>Valor total:</strong> <strong style="color:var(--danger)">$${totalVal.toLocaleString('es-CO')}</strong> (en letras: ${UI.escapeHtml(valorLetras)} pesos m/cte.)</div>
+            <div><strong>Periodicidad:</strong> Quincenal</div>
           </div>
 
           <div class="table-wrapper" style="margin-bottom:.875rem">
@@ -559,19 +560,11 @@ const UI_CUADRE = (() => {
                </div>`
             : ''}
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:2rem;padding-top:.5rem">
-            <div>
-              <div style="border-bottom:1px solid #1e293b;height:2.75rem;margin-bottom:.35rem"></div>
-              <div style="font-size:.78rem;font-weight:700">Firma auxiliar responsable</div>
-              <div style="font-size:.75rem;color:var(--gray-600)">${UI.escapeHtml(auxEntrega.nombre || '_________________________')}</div>
-              <div style="font-size:.75rem;color:var(--gray-600)">C.C.: ${UI.escapeHtml(auxEntrega.cedula || '___________________')}</div>
-            </div>
-            <div>
-              <div style="border-bottom:1px solid #1e293b;height:2.75rem;margin-bottom:.35rem"></div>
-              <div style="font-size:.78rem;font-weight:700">Firma Aux. de Recibo (Bodega)</div>
-              <div style="font-size:.75rem;color:var(--gray-600)">${UI.escapeHtml(auxRecibo.nombre || '_________________________')}</div>
-              <div style="font-size:.75rem;color:var(--gray-600)">C.C.: ___________________</div>
-            </div>
+          <div style="margin-top:2rem;padding-top:.5rem;max-width:320px">
+            <div style="border-bottom:1px solid #1e293b;height:2.75rem;margin-bottom:.35rem"></div>
+            <div style="font-size:.78rem;font-weight:700">Firma auxiliar responsable</div>
+            <div style="font-size:.75rem;color:var(--gray-600)">${UI.escapeHtml(auxEntrega.nombre || '—')}</div>
+            <div style="font-size:.75rem;color:var(--gray-600)">C.C.: ${UI.escapeHtml(auxEntrega.cedula || '—')}</div>
           </div>
         </div>
         <button type="button" class="btn btn-primary btn-block no-print" onclick="window.print()">
@@ -631,6 +624,52 @@ const UI_CUADRE = (() => {
     if (!partes.length) return '';
     if (partes.length === 1) return partes[0];
     return partes.slice(0, -1).join(', ') + ' y ' + partes[partes.length - 1];
+  }
+
+  function _numeroALetras(num) {
+    const n = Math.round(Number(num) || 0);
+    if (n === 0) return 'cero';
+
+    const UNIDADES = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+      'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve',
+      'veinte', 'veintiún', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
+    const DECENAS  = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+    const CENTENAS = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+
+    function menor1000(v) {
+      if (v === 0) return '';
+      if (v === 100) return 'cien';
+      const c = Math.floor(v / 100);
+      const r = v % 100;
+      let txt = c > 0 ? CENTENAS[c] : '';
+      if (r > 0) {
+        if (txt) txt += ' ';
+        if (r < 30) {
+          txt += UNIDADES[r];
+        } else {
+          const d = Math.floor(r / 10);
+          const u = r % 10;
+          txt += DECENAS[d] + (u > 0 ? ' y ' + UNIDADES[u] : '');
+        }
+      }
+      return txt;
+    }
+
+    const millones = Math.floor(n / 1000000);
+    const miles    = Math.floor((n % 1000000) / 1000);
+    const resto    = n % 1000;
+    const partes   = [];
+
+    if (millones > 0) {
+      partes.push(millones === 1 ? 'un millón' : `${menor1000(millones)} millones`);
+    }
+    if (miles > 0) {
+      partes.push(miles === 1 ? 'mil' : `${menor1000(miles)} mil`);
+    }
+    if (resto > 0) {
+      partes.push(resto === 1 ? 'uno' : menor1000(resto));
+    }
+    return partes.join(' ');
   }
 
   function _abrev(nombre) {
