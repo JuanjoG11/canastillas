@@ -508,10 +508,25 @@ const UI_CUADRE = (() => {
 
           ${cuadre.firma_aux_entrega_1
             ? `<div style="margin-bottom:1rem">
-                 <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma del auxiliar</div>
+                 <div class="text-muted text-sm" style="margin-bottom:.25rem">Firma digital del auxiliar</div>
                  <img src="${cuadre.firma_aux_entrega_1}" style="max-width:100%;max-height:140px;border:1px solid var(--border);border-radius:var(--radius-sm)" />
                </div>`
             : ''}
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:2rem;padding-top:.5rem">
+            <div>
+              <div style="border-bottom:1px solid #1e293b;height:2.75rem;margin-bottom:.35rem"></div>
+              <div style="font-size:.78rem;font-weight:700">Firma auxiliar responsable</div>
+              <div style="font-size:.75rem;color:var(--gray-600)">${UI.escapeHtml(auxEntrega.nombre || '_________________________')}</div>
+              <div style="font-size:.75rem;color:var(--gray-600)">C.C.: ${UI.escapeHtml(auxEntrega.cedula || '___________________')}</div>
+            </div>
+            <div>
+              <div style="border-bottom:1px solid #1e293b;height:2.75rem;margin-bottom:.35rem"></div>
+              <div style="font-size:.78rem;font-weight:700">Firma Aux. de Recibo (Bodega)</div>
+              <div style="font-size:.75rem;color:var(--gray-600)">${UI.escapeHtml(auxRecibo.nombre || '_________________________')}</div>
+              <div style="font-size:.75rem;color:var(--gray-600)">C.C.: ___________________</div>
+            </div>
+          </div>
         </div>
         <button type="button" class="btn btn-primary btn-block no-print" onclick="window.print()">
           🖨️ Imprimir / Guardar PDF

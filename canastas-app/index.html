@@ -13,12 +13,29 @@
   <link rel="stylesheet" href="css/style.css?v=6" />
   <style>
     @media print {
-      body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+      @page { margin: 12mm; }
+      html, body {
+        width: 100% !important; height: auto !important;
+        background: #fff !important; margin: 0 !important; padding: 0 !important;
+        overflow: visible !important;
+      }
       #login-screen, #app-screen, #modal-overlay, #toast-container, #global-spinner,
       .drawer-header, .no-print { display: none !important; }
-      #drawer-overlay { position: static !important; display: block !important; background: #fff !important; padding: 0 !important; }
-      #drawer-panel { position: static !important; width: 100% !important; max-width: 100% !important; height: auto !important; max-height: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; overflow: visible !important; }
-      .drawer-body { padding: 0 !important; overflow: visible !important; }
+      #drawer-overlay, #drawer-overlay:not(.hidden) {
+        position: static !important; inset: auto !important;
+        display: block !important; justify-content: flex-start !important;
+        width: 100% !important; height: auto !important;
+        background: #fff !important; padding: 0 !important; margin: 0 !important;
+        backdrop-filter: none !important;
+      }
+      #drawer-panel {
+        position: static !important; transform: none !important; animation: none !important;
+        width: 100% !important; max-width: 100% !important;
+        height: auto !important; max-height: none !important;
+        box-shadow: none !important; border: none !important;
+        padding: 0 !important; margin: 0 !important; overflow: visible !important;
+      }
+      .drawer-body { padding: 0 !important; margin: 0 !important; overflow: visible !important; }
     }
   </style>
   <title>Canastillas · TYM</title>
