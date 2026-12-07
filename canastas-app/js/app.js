@@ -274,6 +274,153 @@ const APP = (() => {
   // IMPORTAR PROGRAMACIÓN (stub para Fase 2)
   // ═══════════════════════════════════════════════════════
 
+  let _impCliRows = [];
+
+  function _bindImportarFacturacionClientes() {
+    const fileInput = document.getElementById('imp-cli-file');
+    const fileName  = document.getElementById('imp-cli-file-name');
+    const previewEl = document.getElementById('imp-cli-preview');
+    const btnProc   = document.getElementById('btn-imp-cli-procesar');
+    const btnConf   = document.getElementById('btn-imp-cli-confirmar');
+    const btnCanc   = document.getElementById('btn-imp-cli-cancelar');
+
+    if (!fileInput || fileInput._bound) return;
+    fileInput._bound = true;
+
+    const reset = () => {
+      _impCliRows = [];
+      fileInput.value = '';
+      if (fileName) fileName.textContent = 'Ningún archivo seleccionado';
+      if (btnProc) btnProc.disabled = true;
+      previewEl?.classList.add('hidden');
+      if (previewEl) previewEl.innerHTML = '';
+      btnConf?.classList.add('hidden');
+      btnCanc?.classList.add('hidden');
+    };
+
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files?.[0];
+      if (f) {
+        if (fileName) fileName.textContent = f.name;
+        if (btnProc) btnProc.disabled = false;
+      }
+    });
+
+    btnCanc?.addEventListener('click', reset);
+
+    btnProc?.addEventListener('click', async () => {
+      const f = fileInput.files?.[0];
+      if (!f) return;
+      UI.setLoading(true);
+      try {
+        const buf = await f.arrayBuffer();
+        const wb  = XLSX.read(buf, { type: 'array' });
+        const ws  = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        const normH = s => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        let hIdx = -1, colBatch = -1, colDoc = -1, colNom = -1, colGra = -1, colPeq = -1, colMed = -1;
+
+        for (let i = 0; i < Math.min(raw.length, 20); i++) {
+          const row = raw[i].map(normH);
+          const b = row.findIndex(c => c === 'batch' || c === 'zona');
+          const d = row.findIndex(c => c.includes('documento') || c === 'codigo');
+          if (b >= 0 && d >= 0) {
+            hIdx = i; colBatch = b; colDoc = d;
+            colNom = row.findIndex(c => c.includes('nombre') || c.includes('cliente'));
+            colGra = row.findIndex(c => c.includes('grande'));
+            colPeq = row.findIndex(c => c.includes('pequen'));
+            colMed = row.findIndex(c => c.includes('median'));
+            break;
+          }
+        }
+
+        if (hIdx < 0) {
+          throw new Error('No se encontraron las columnas batch y DOCUMENTO en el Excel');
+        }
+
+        const map = new Map();
+        for (let i = hIdx + 1; i < raw.length; i++) {
+          const r = raw[i];
+          const zona = String(r[colBatch] || '').trim();
+          const doc  = String(r[colDoc]   || '').trim();
+          const nom  = colNom >= 0 ? String(r[colNom] || '').trim() : '';
+          if (!zona || !doc || normH(zona).includes('total') || normH(doc).includes('total')) continue;
+
+          const gra = colGra >= 0 ? (parseInt(r[colGra], 10) || 0) : 0;
+          const peq = colPeq >= 0 ? (parseInt(r[colPeq], 10) || 0) : 0;
+          const med = colMed >= 0 ? (parseInt(r[colMed], 10) || 0) : 0;
+
+          const key = `${zona}|${doc}`;
+          const prev = map.get(key);
+          if (!prev) {
+            map.set(key, { zona, cliente_codigo: doc, cliente_nombre: nom || doc, grandes: gra, pequenas: peq, medianas: med });
+          } else {
+            prev.grandes  += gra;
+            prev.pequenas += peq;
+            prev.medianas += med;
+          }
+        }
+
+        _impCliRows = [...map.values()];
+        if (!_impCliRows.length) throw new Error('No se encontraron filas válidas de clientes');
+
+        const porZona = {};
+        let totG = 0, totP = 0;
+        _impCliRows.forEach(r => {
+          if (!porZona[r.zona]) porZona[r.zona] = { clientes: 0, g: 0, p: 0 };
+          porZona[r.zona].clientes++;
+          porZona[r.zona].g += r.grandes;
+          porZona[r.zona].p += r.pequenas;
+          totG += r.grandes;
+          totP += r.pequenas;
+        });
+
+        previewEl.innerHTML = `
+          <div style="font-size:.85rem;font-weight:700;margin-bottom:.5rem">
+            Resumen: ${_impCliRows.length} clientes · Grandes: ${totG} · Pequeñas: ${totP}
+          </div>
+          <div class="table-wrapper" style="max-height:220px;overflow-y:auto">
+            <table class="data-table" style="font-size:.8rem">
+              <thead><tr><th>Batch / Zona</th><th style="text-align:right">Clientes</th><th style="text-align:right">Grandes</th><th style="text-align:right">Pequeñas</th></tr></thead>
+              <tbody>${Object.entries(porZona).map(([z, v]) => `<tr>
+                <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(z)}</td>
+                <td style="text-align:right">${v.clientes}</td>
+                <td style="text-align:right">${v.g}</td>
+                <td style="text-align:right">${v.p}</td>
+              </tr>`).join('')}</tbody>
+            </table>
+          </div>`;
+        previewEl.classList.remove('hidden');
+        btnConf?.classList.remove('hidden');
+        btnCanc?.classList.remove('hidden');
+      } catch (err) {
+        UI.toast('Error al procesar Excel: ' + err.message, 'error');
+      }
+      UI.setLoading(false);
+    });
+
+    btnConf?.addEventListener('click', async () => {
+      const fecha = document.getElementById('imp-cli-fecha')?.value;
+      if (!fecha) { UI.toast('Selecciona la fecha de operación', 'error'); return; }
+      if (!_impCliRows.length) return;
+
+      UI.setLoading(true);
+      try {
+        await DB.api('DELETE', `/facturacion_cliente?fecha_operacion=eq.${encodeURIComponent(fecha)}`);
+        const payload = _impCliRows.map(r => ({ fecha_operacion: fecha, ...r }));
+        for (let i = 0; i < payload.length; i += 100) {
+          await DB.api('POST', '/facturacion_cliente', payload.slice(i, i + 100));
+        }
+        UI.toast(`✓ ${payload.length} clientes guardados para ${fecha}`, 'success');
+        reset();
+      } catch (err) {
+        UI.toast('Error al guardar: ' + err.message, 'error');
+      }
+      UI.setLoading(false);
+    });
+  }
+
   async function _renderImportarProgramacion() {
     // Poner fecha de operación = mañana por defecto
     const fechaInput = document.getElementById('imp-fecha-operacion');
@@ -282,6 +429,11 @@ const APP = (() => {
       manana.setDate(manana.getDate() + 1);
       fechaInput.value = manana.toISOString().split('T')[0];
     }
+    const fechaCliInput = document.getElementById('imp-cli-fecha');
+    if (fechaCliInput && !fechaCliInput.value) {
+      fechaCliInput.value = fechaInput?.value || new Date().toISOString().split('T')[0];
+    }
+    _bindImportarFacturacionClientes();
 
     // Cargar historial de importaciones
     await _renderHistorialImportaciones();

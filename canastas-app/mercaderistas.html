@@ -480,10 +480,16 @@
     const hasta = `${fecha}T23:59:59`;
 
     try {
-      const comps = await api(
-        'GET',
-        `/comprobantes_calle?cliente_id=eq.${encodeURIComponent(_clienteSel.id)}&tipo_id=eq.${encodeURIComponent(_tipoSel)}&fecha_hora=gte.${encodeURIComponent(desde)}&fecha_hora=lte.${encodeURIComponent(hasta)}`
-      );
+      const cod = _clienteSel.codigo ? encodeURIComponent(_clienteSel.codigo) : '';
+      const [comps, facts] = await Promise.all([
+        api(
+          'GET',
+          `/comprobantes_calle?cliente_id=eq.${encodeURIComponent(_clienteSel.id)}&tipo_id=eq.${encodeURIComponent(_tipoSel)}&fecha_hora=gte.${encodeURIComponent(desde)}&fecha_hora=lte.${encodeURIComponent(hasta)}`
+        ),
+        cod
+          ? api('GET', `/facturacion_cliente?fecha_operacion=eq.${encodeURIComponent(fecha)}&cliente_codigo=eq.${cod}`).catch(() => [])
+          : Promise.resolve([]),
+      ]);
 
       let prestamos = 0, recuperaciones = 0;
       (comps || []).forEach(c => {
@@ -491,10 +497,17 @@
         else if (c.tipo_movimiento === 'recuperacion') recuperaciones += c.cantidad || 0;
       });
 
+      let factCant = 0;
+      (facts || []).forEach(f => {
+        if (_tipoSel === 'grande')       factCant += f.grandes  || 0;
+        else if (_tipoSel === 'pequena') factCant += f.pequenas || 0;
+        else if (_tipoSel === 'mediana') factCant += f.medianas || 0;
+      });
+
       _auxCant = prestamos;
       document.getElementById('val-aux').textContent = _auxCant;
       document.getElementById('aux-detalle-txt').textContent =
-        `Registros del auxiliar hoy: ${prestamos} préstamo(s)` +
+        `Facturado al punto: ${factCant} · Auxiliar validó: ${prestamos} préstamo(s)` +
         (recuperaciones > 0 ? ` · ${recuperaciones} recuperación(es)` : '');
       actualizarDiferencia();
     } catch (err) {

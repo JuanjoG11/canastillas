@@ -194,6 +194,7 @@ const UI_CUADRE = (() => {
           <div class="text-muted text-sm" style="margin-top:.2rem">Recibe: <strong>${UI.escapeHtml(AUTH.getCurrentUser() || '')}</strong></div>
         </div>
 
+        ${esConteoCiego ? '' : `
         <div class="card" style="margin-bottom:1rem;padding:.875rem;border-left:4px solid var(--brand)">
           <div style="font-weight:700;font-size:.9rem;margin-bottom:.5rem">Comprobantes de clientes (préstamo / recuperación)</div>
           ${compHtml}
@@ -217,7 +218,7 @@ const UI_CUADRE = (() => {
             </label>
             <button type="button" id="btn-agregar-comp" class="btn btn-primary btn-sm" style="grid-column:1 / -1">+ Agregar comprobante</button>
           </div>` : `<p class="text-muted text-sm" style="margin:0">Sin clientes activos. Robin puede cargarlos en <strong>Clientes</strong>.</p>`}
-        </div>
+        </div>`}
 
         ${cardsHtml}
 

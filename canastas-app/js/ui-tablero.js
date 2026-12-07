@@ -48,15 +48,19 @@ const UI_TABLERO = (() => {
       const tipos = await DB.getTipos();
       tipos.forEach(t => { _tipos[t.id] = t; });
 
-      // Buscar fechas disponibles
-      const fechas = await DB_PROG.getFechasConProgramacion();
+      // Buscar fechas disponibles (al despachador solo se le muestran fechas >= hoy)
+      const todasFechas = await DB_PROG.getFechasConProgramacion();
+      const esAdminOJefe = AUTH.tieneAlgunRol('administrador', 'jefe_logistico');
+      const d = new Date();
+      const hoyLocal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const fechas = esAdminOJefe ? todasFechas : todasFechas.filter(f => f >= hoyLocal);
 
       if (!fechas.length) {
         bodyEl.innerHTML = `
           <div class="empty-state">
             <div class="empty-icon">📋</div>
-            <div class="empty-title">Sin programación cargada</div>
-            <div class="empty-sub">El facturador debe importar el Excel de Separación Amigable primero.</div>
+            <div class="empty-title">${todasFechas.length ? 'Sin programación para hoy' : 'Sin programación cargada'}</div>
+            <div class="empty-sub">El facturador debe importar el Excel de Separación Amigable para hoy primero.</div>
             ${AUTH.tieneAlgunRol('facturador','administrador')
               ? `<button class="btn btn-primary" onclick="APP.navigateTo('importar-programacion')">
                    📂 Ir a importar programación

@@ -143,6 +143,36 @@
             </button>
           </div>
         </div>
+
+        <div class="card" style="max-width:640px;margin-top:1.25rem">
+          <div class="card-title">Facturación por cliente · Excel</div>
+          <p class="text-muted text-sm mb-2">
+            Sube el detalle por cliente (<code>batch</code>, <code>DOCUMENTO</code>, <code>NOMBRE_CLIENTE</code>,
+            <code>Suma de Cubeta Grande</code>, <code>Suma de Cubeta pequeña</code>).
+          </p>
+          <div class="form-group">
+            <label>Fecha de operación</label>
+            <input id="imp-cli-fecha" class="form-control" type="date" />
+          </div>
+          <div class="file-drop-zone" id="imp-cli-drop-zone" onclick="document.getElementById('imp-cli-file').click()">
+            <div class="file-drop-icon">🏢</div>
+            <div class="file-drop-label">Toca para seleccionar el Excel de clientes (.xlsx)</div>
+            <div class="file-drop-hint" id="imp-cli-file-name">Ningún archivo seleccionado</div>
+          </div>
+          <input id="imp-cli-file" type="file" accept=".xlsx,.xls" class="hidden" />
+          <div id="imp-cli-preview" class="hidden" style="margin-top:1rem"></div>
+          <div style="margin-top:1rem;display:flex;gap:.75rem;flex-wrap:wrap">
+            <button id="btn-imp-cli-procesar" class="btn btn-primary" disabled>
+              📂 Procesar clientes
+            </button>
+            <button id="btn-imp-cli-confirmar" class="btn btn-success hidden">
+              ✅ Guardar facturación clientes
+            </button>
+            <button id="btn-imp-cli-cancelar" class="btn btn-secondary hidden">
+              ✖ Cancelar
+            </button>
+          </div>
+        </div>
         <div class="card" style="max-width:640px;margin-top:1rem">
           <div class="card-title">Historial de cargas</div>
           <p class="text-muted text-sm mb-2">
@@ -277,6 +307,11 @@
             <span class="report-icon">🚛</span>
             <span class="report-label">Diferencias de cargue</span>
             <span class="report-desc">Reducciones, Bajas y Negociaciones</span>
+          </button>
+          <button class="report-card" data-report="diferencias-mercaderista">
+            <span class="report-icon">🛒</span>
+            <span class="report-label">Mercaderista vs. Auxiliar</span>
+            <span class="report-desc">Diferencias en punto cruzadas con el auxiliar</span>
           </button>
         </div>
         <div id="informe-resultado" class="hidden" style="margin-top:1.25rem"></div>
@@ -484,13 +519,13 @@
 <script src="js/firma.js?v=7"></script>
 <script src="js/ui.js?v=7"></script>
 <script src="js/ui-config.js?v=7"></script>
-<script src="js/ui-tablero.js?v=8"></script>
+<script src="js/ui-tablero.js?v=9"></script>
 <script src="js/ui-cargue.js?v=13"></script>
-<script src="js/ui-cuadre.js?v=11"></script>
+<script src="js/ui-cuadre.js?v=12"></script>
 <script src="js/ui-faltantes.js?v=7"></script>
 <script src="js/ui-mula-clientes.js?v=9"></script>
-<script src="js/ui-informes.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="js/ui-informes.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 
 </body>
 </html>

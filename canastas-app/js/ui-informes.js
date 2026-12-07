@@ -27,8 +27,9 @@ const UI_INFORMES = (() => {
       if (tipo === 'faltantes-auxiliar') await _informeFaltantes(bodyEl);
       if (tipo === 'kardex-cliente')     await _informeKardex(bodyEl);
       if (tipo === 'cumplimiento-dia')   await _informeCumplimiento(bodyEl);
-      if (tipo === 'novedades-arrume')   await _informeNovedadesArrume(bodyEl);
-      if (tipo === 'diferencias-cargue') await _informeDiferenciasCargue(bodyEl);
+      if (tipo === 'novedades-arrume')          await _informeNovedadesArrume(bodyEl);
+      if (tipo === 'diferencias-cargue')        await _informeDiferenciasCargue(bodyEl);
+      if (tipo === 'diferencias-mercaderista')  await _informeDiferenciasMercaderista(bodyEl);
     } catch (err) {
       bodyEl.innerHTML = `<p style="color:var(--danger);padding:1rem">${UI.escapeHtml(err.message)}</p>`;
     }
@@ -297,6 +298,67 @@ const UI_INFORMES = (() => {
               <td style="text-align:right">${d.cantidad_neg_leche || 0}</td>
               <td>${UI.escapeHtml(d.documento_soporte || '—')}</td>
             </tr>`).join('')}</tbody>
+          </table></div>`}
+    </div>`;
+  }
+
+  async function _informeDiferenciasMercaderista(el) {
+    const [verifs, comps, despachos, auxEntrega, clientes, tipos, valores] = await Promise.all([
+      DB.api('GET', '/verificaciones_mercaderista?diferencia=neq.0&order=fecha_operacion.desc,created_at.desc&limit=200'),
+      DB.api('GET', '/comprobantes_calle?tipo_movimiento=eq.prestamo&order=fecha_hora.desc&limit=500'),
+      DB.api('GET', '/despachos?order=created_at.desc&limit=200'),
+      DB_CARGUE.getAuxiliaresEntrega(false),
+      DB_CARGUE.getClientes(false),
+      DB.getTipos(),
+      DB.getValoresVigentes(),
+    ]);
+
+    const auxMap     = {}; (auxEntrega || []).forEach(a => { auxMap[a.id] = a.nombre; });
+    const cliMap     = {}; (clientes || []).forEach(c => { cliMap[c.id] = c.nombre; });
+    const tipoMap    = {}; (tipos || []).forEach(t => { tipoMap[t.id] = t.nombre; });
+    const valorMap   = {}; (valores || []).forEach(v => { valorMap[v.tipo_id] = v.valor; });
+    const despAuxMap = {}; (despachos || []).forEach(d => { despAuxMap[d.id] = auxMap[d.aux_entrega_1_id] || '—'; });
+
+    // Cruzar (fecha + cliente + tipo) -> auxiliar responsable en comprobantes_calle
+    const compAuxMap = {};
+    (comps || []).forEach(c => {
+      const f = String(c.fecha_hora || '').split('T')[0];
+      const key = `${f}|${c.cliente_id}|${c.tipo_id}`;
+      if (!compAuxMap[key] && c.despacho_id) {
+        compAuxMap[key] = despAuxMap[c.despacho_id] || '—';
+      }
+    });
+
+    el.innerHTML = `<div class="card">
+      <div class="card-title">Diferencias Mercaderista vs. Auxiliar</div>
+      ${!(verifs || []).length
+        ? '<p class="text-muted text-sm">Sin diferencias reportadas por mercaderistas.</p>'
+        : `<div class="table-wrapper"><table class="data-table" style="font-size:.82rem">
+            <thead><tr>
+              <th>Fecha</th><th>Cliente</th><th>Auxiliar responsable</th><th>Tipo</th>
+              <th style="text-align:right">Aux.</th><th style="text-align:right">Punto</th>
+              <th style="text-align:right">Dif.</th><th style="text-align:right">Valor</th>
+              <th>Mercaderista</th><th>Observación</th>
+            </tr></thead>
+            <tbody>${verifs.map(v => {
+              const key = `${v.fecha_operacion}|${v.cliente_id}|${v.tipo_id}`;
+              const auxNombre = compAuxMap[key] || 'Sin cruce';
+              const dif = v.diferencia || 0;
+              const falt = dif < 0 ? Math.abs(dif) : 0;
+              const val = falt * (valorMap[v.tipo_id] || 0);
+              return `<tr>
+                <td>${UI.escapeHtml(v.fecha_operacion)}</td>
+                <td style="font-weight:700">${UI.escapeHtml(cliMap[v.cliente_id] || '—')}</td>
+                <td style="font-weight:700;color:var(--danger)">${UI.escapeHtml(auxNombre)}</td>
+                <td>${UI.escapeHtml(tipoMap[v.tipo_id] || v.tipo_id)}</td>
+                <td style="text-align:right">${v.cantidad_aux}</td>
+                <td style="text-align:right">${v.cantidad_punto}</td>
+                <td style="text-align:right;font-weight:800;color:${dif < 0 ? 'var(--danger)' : 'var(--warning)'}">${dif > 0 ? '+' : ''}${dif}</td>
+                <td style="text-align:right;font-weight:700">${val > 0 ? '$' + val.toLocaleString('es-CO') : '—'}</td>
+                <td>${UI.escapeHtml(v.mercaderista_nombre || '—')}</td>
+                <td>${UI.escapeHtml(v.observacion || '—')}</td>
+              </tr>`;
+            }).join('')}</tbody>
           </table></div>`}
     </div>`;
   }
