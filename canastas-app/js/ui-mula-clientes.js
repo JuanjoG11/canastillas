@@ -175,9 +175,29 @@ const UI_MULA = (() => {
 
 const UI_CLIENTES = (() => {
 
+  function _bindToolbar() {
+    const searchEl = document.getElementById('search-clientes-input');
+    if (searchEl && !searchEl._bound) {
+      searchEl._bound = true;
+      searchEl.addEventListener('input', () => render());
+    }
+    const btnNuevo = document.getElementById('btn-nuevo-cliente');
+    if (btnNuevo && !btnNuevo._bound) {
+      btnNuevo._bound = true;
+      btnNuevo.addEventListener('click', () => editarCliente(null));
+    }
+    const btnImp = document.getElementById('btn-importar-clientes');
+    if (btnImp && !btnImp._bound) {
+      btnImp._bound = true;
+      btnImp.addEventListener('click', () => abrirImportarClientes());
+    }
+  }
+
   async function render() {
     const bodyEl = document.getElementById('clientes-lista');
     if (!bodyEl) return;
+
+    _bindToolbar();
 
     UI.setLoading(true);
     try {
@@ -214,22 +234,6 @@ const UI_CLIENTES = (() => {
           </td>
         </tr>`).join('')}</tbody>
       </table></div>`;
-
-      const searchEl = document.getElementById('search-clientes-input');
-      if (searchEl && !searchEl._bound) {
-        searchEl._bound = true;
-        searchEl.addEventListener('input', () => render());
-      }
-      const btnNuevo = document.getElementById('btn-nuevo-cliente');
-      if (btnNuevo && !btnNuevo._bound) {
-        btnNuevo._bound = true;
-        btnNuevo.addEventListener('click', () => editarCliente(null));
-      }
-      const btnImp = document.getElementById('btn-importar-clientes');
-      if (btnImp && !btnImp._bound) {
-        btnImp._bound = true;
-        btnImp.addEventListener('click', () => abrirImportarClientes());
-      }
     } catch (err) {
       bodyEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>${UI.escapeHtml(err.message)}</div></div>`;
     }
