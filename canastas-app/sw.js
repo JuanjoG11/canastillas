@@ -4,8 +4,8 @@
  * Cola offline para mutaciones (POST/PATCH) cuando no hay red.
  */
 
-const CACHE_NAME        = 'canastas-v3.0.0';
-const CACHE_STATIC_NAME = 'canastas-static-v3.0.0';
+const CACHE_NAME        = 'canastas-v3.0.1';
+const CACHE_STATIC_NAME = 'canastas-static-v3.0.1';
 const QUEUE_STORE       = 'canastas-offline-queue';
 
 const APP_SHELL = [

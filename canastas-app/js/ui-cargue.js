@@ -15,6 +15,16 @@ const UI_CARGUE = (() => {
     const bodyEl = document.getElementById('cargue-lista');
     if (!bodyEl) return;
 
+    const puedeCrear = AUTH.tieneAlgunRol('aux_despacho','administrador','jefe_logistico');
+    const btnHeader  = document.getElementById('btn-nuevo-cargue');
+    if (btnHeader) {
+      btnHeader.classList.toggle('hidden', !puedeCrear);
+      if (puedeCrear && !btnHeader._bound) {
+        btnHeader._bound = true;
+        btnHeader.addEventListener('click', () => abrirFormularioCargue());
+      }
+    }
+
     UI.setLoading(true);
     try {
       const hoy       = new Date().toISOString().split('T')[0];
@@ -24,8 +34,6 @@ const UI_CARGUE = (() => {
         DB.getUsuarios(true),
         DB_CARGUE.getAuxiliaresEntrega(false),
       ]);
-
-      const puedeCrear = AUTH.tieneAlgunRol('aux_despacho','administrador','jefe_logistico');
 
       let html = '';
 
@@ -103,12 +111,21 @@ const UI_CARGUE = (() => {
   // ═══════════════════════════════════════════════════════
 
   async function abrirFormularioCargue() {
-    const [vehiculos, auxiliaresEntrega, zonasLib, tipos] = await Promise.all([
-      DB.getVehiculos(true),
-      DB_CARGUE.getAuxiliaresEntrega(true),
-      DB.api('GET', '/programacion_zona?estado=eq.liberada&order=fecha_operacion.desc,zona.asc'),
-      DB.getTipos(),
-    ]);
+    UI.setLoading(true);
+    let vehiculos, auxiliaresEntrega, zonasLib, tipos;
+    try {
+      [vehiculos, auxiliaresEntrega, zonasLib, tipos] = await Promise.all([
+        DB.getVehiculos(true),
+        DB_CARGUE.getAuxiliaresEntrega(true),
+        DB.api('GET', '/programacion_zona?estado=eq.liberada&order=fecha_operacion.desc,zona.asc'),
+        DB.getTipos(),
+      ]);
+    } catch (err) {
+      UI.setLoading(false);
+      UI.toast('Error al abrir cargue: ' + err.message, 'error');
+      return;
+    }
+    UI.setLoading(false);
 
     const tipoMap = {};
     tipos.forEach(t => { tipoMap[t.id] = t; });

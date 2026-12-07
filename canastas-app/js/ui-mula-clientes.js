@@ -9,6 +9,16 @@ const UI_MULA = (() => {
     const bodyEl = document.getElementById('mula-lista');
     if (!bodyEl) return;
 
+    const puedeRegistrar = AUTH.tieneAlgunRol('lider_descargue','administrador','jefe_logistico');
+    const btnMula = document.getElementById('btn-nueva-mula');
+    if (btnMula) {
+      btnMula.classList.toggle('hidden', !puedeRegistrar);
+      if (puedeRegistrar && !btnMula._bound) {
+        btnMula._bound = true;
+        btnMula.addEventListener('click', () => abrirFormulario('recibo'));
+      }
+    }
+
     UI.setLoading(true);
     try {
       const [registros, tipos] = await Promise.all([
@@ -17,8 +27,6 @@ const UI_MULA = (() => {
       ]);
       const tipoMap = {};
       tipos.forEach(t => { tipoMap[t.id] = t; });
-
-      const puedeRegistrar = AUTH.tieneAlgunRol('lider_descargue','administrador','jefe_logistico');
 
       let saldoGrandes = 0, saldoMedianas = 0;
       registros.forEach(r => {
