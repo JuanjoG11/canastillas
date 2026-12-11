@@ -192,6 +192,7 @@ const APP = (() => {
       if (seccion === 'configuracion')           await UI_CONFIG.init();
       if (seccion === 'importar-programacion')   await _renderImportarProgramacion();
       if (seccion === 'tablero-zonas')           await UI_TABLERO.render();
+
       if (seccion === 'cargue')                  await UI_CARGUE.render();
       if (seccion === 'recibo-cuadre')           await UI_CUADRE.render();
       if (seccion === 'faltantes')               await UI_FALTANTES.renderFaltantes();
@@ -232,24 +233,6 @@ const APP = (() => {
 
     const rolesTexto = (sesion.roles || []).map(r => ETIQ[r] || r).join(' · ');
 
-    // Cargar valores vigentes
-    let valoresHtml = '';
-    try {
-      const [valores, tipos] = await Promise.all([DB.getValoresVigentes(), DB.getTipos()]);
-      const tipoMap = {};
-      tipos.forEach(t => { tipoMap[t.id] = t; });
-      valoresHtml = valores.map(v => {
-        const t = tipoMap[v.tipo_id] || {};
-        return `<div class="kpi-card" style="border-left-color:var(--brand)">
-          <div class="kpi-label">${UI.escapeHtml(t.nombre || v.tipo_id)}</div>
-          <div class="kpi-value">$${Number(v.valor).toLocaleString('es-CO')}</div>
-          <div class="kpi-sub">${UI.escapeHtml(t.dueno || '')} · valor vigente</div>
-        </div>`;
-      }).join('');
-    } catch (e) {
-      valoresHtml = `<p class="text-muted text-sm">Sin valores cargados</p>`;
-    }
-
     // Accesos rápidos
     const menuItems = AUTH.menuVisible().filter(i => i.id !== 'dashboard');
     const accesosHtml = menuItems.map(item => `
@@ -266,7 +249,6 @@ const APP = (() => {
           <div class="dash-welcome-sub">${UI.escapeHtml(rolesTexto)}</div>
         </div>
       </div>
-      <div class="kpi-row" style="margin-bottom:1.25rem">${valoresHtml}</div>
       <div class="dash-accesos-grid">${accesosHtml}</div>`;
   }
 
@@ -535,12 +517,13 @@ const APP = (() => {
         const idxCant    = headers.findIndex(h => h === 'cantidad' || h === 'total' || h === 'cubetas' || h === 'canastillas');
 
         if (idxZona !== -1 && (idxGrande !== -1 || idxMediana !== -1 || idxPequena !== -1 || idxCant !== -1)) {
+          const idxCliente = headers.findIndex(h => h.includes('nombre') || h === 'nombre_cliente' || h === 'cliente');
           return {
             tipo: 'consolidado',
             hojaNombre: nombre,
             headerRow: r,
             matrix,
-            cols: { idxZona, idxGrande, idxMediana, idxPequena, idxCant },
+            cols: { idxZona, idxGrande, idxMediana, idxPequena, idxCant, idxCliente },
           };
         }
       }
@@ -572,7 +555,7 @@ const APP = (() => {
       let totalFilasLeidas = 0;
 
       if (tipo === 'consolidado') {
-        const { idxZona, idxGrande, idxMediana, idxPequena, idxCant } = detectado.cols;
+        const { idxZona, idxGrande, idxMediana, idxPequena, idxCant, idxCliente } = detectado.cols;
 
         for (let r = headerRow + 1; r < matrix.length; r++) {
           const row = matrix[r];
@@ -612,10 +595,22 @@ const APP = (() => {
 
           if (cantidad <= 0) continue;
 
+          const nombreCliente = (idxCliente !== undefined && idxCliente >= 0)
+            ? String(row[idxCliente] ?? '').trim()
+            : null;
+
           if (porZona[zonaRaw]) {
             porZona[zonaRaw].cantidad += cantidad;
+            if (nombreCliente) {
+              porZona[zonaRaw].clientes.push({ nombre: nombreCliente, grandes: qGrande, pequenas: qPequena, medianas: qMediana, cantidad });
+            }
           } else {
-            porZona[zonaRaw] = { cantidad, tipo_id: tipoId, filas: [] };
+            porZona[zonaRaw] = {
+              cantidad,
+              tipo_id: tipoId,
+              filas: [],
+              clientes: nombreCliente ? [{ nombre: nombreCliente, grandes: qGrande, pequenas: qPequena, medianas: qMediana, cantidad }] : [],
+            };
           }
         }
 
@@ -721,15 +716,48 @@ const APP = (() => {
               ${errores.length > 10 ? `<br>... y ${errores.length - 10} más` : ''}
             </div>` : ''}
 
-            <div class="table-wrapper" style="max-height:280px;overflow-y:auto">
+            <div class="table-wrapper" style="max-height:380px;overflow-y:auto">
               <table class="data-table" style="font-size:.8rem">
-                <thead><tr><th>Zona</th><th>Canastillas</th><th>Tipo</th></tr></thead>
+                <thead><tr>
+                  <th>Zona</th>
+                  <th>Cliente</th>
+                  <th style="text-align:right">Grandes</th>
+                  <th style="text-align:right">Pequeñas</th>
+                  <th style="text-align:right">Total</th>
+                  <th>Tipo</th>
+                </tr></thead>
                 <tbody>${resumen.map(r => {
                   const tipos = { grande:'Grande (Alpina)', mediana:'Mediana (Alpina)', pequena:'Pequeña (TYM)' };
+                  const tipoHtml = r.tipo_id ? tipos[r.tipo_id] || r.tipo_id : '<span style="color:var(--warning)">⚠️ Sin tipo</span>';
+                  const clientes = porZona[r.zona]?.clientes || [];
+                  if (clientes.length > 0) {
+                    // Filas de clientes + fila de total
+                    const filasCli = clientes.map((c, i) => `<tr style="background:${i % 2 === 0 ? '#fff' : 'var(--gray-50)'}">
+                      <td style="font-family:monospace;font-weight:700;color:var(--gray-500);font-size:.75rem">${i === 0 ? UI.escapeHtml(r.zona) : ''}</td>
+                      <td style="font-size:.78rem">${UI.escapeHtml(c.nombre)}</td>
+                      <td style="text-align:right">${c.grandes || 0}</td>
+                      <td style="text-align:right">${c.pequenas || 0}</td>
+                      <td style="text-align:right">${c.cantidad}</td>
+                      <td>${i === 0 ? tipoHtml : ''}</td>
+                    </tr>`).join('');
+                    const filaTot = `<tr style="background:var(--brand-light);font-weight:800;border-top:2px solid var(--border)">
+                      <td style="font-family:monospace">${UI.escapeHtml(r.zona)}</td>
+                      <td style="font-size:.78rem;color:var(--gray-600)">Total zona (${clientes.length} clientes)</td>
+                      <td style="text-align:right">${clientes.reduce((s,c)=>s+(c.grandes||0),0)}</td>
+                      <td style="text-align:right">${clientes.reduce((s,c)=>s+(c.pequenas||0),0)}</td>
+                      <td style="text-align:right">${r.cantidad}</td>
+                      <td>${tipoHtml}</td>
+                    </tr>`;
+                    return filasCli + filaTot;
+                  }
+                  // Sin clientes: fila simple
                   return `<tr>
                     <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(r.zona)}</td>
+                    <td style="color:var(--gray-400);font-size:.78rem">—</td>
+                    <td style="text-align:right"></td>
+                    <td style="text-align:right"></td>
                     <td style="text-align:right;font-weight:700">${r.cantidad}</td>
-                    <td>${r.tipo_id ? tipos[r.tipo_id] || r.tipo_id : '<span style="color:var(--warning)">⚠️ Sin tipo</span>'}</td>
+                    <td>${tipoHtml}</td>
                   </tr>`;
                 }).join('')}</tbody>
               </table>

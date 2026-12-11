@@ -76,6 +76,21 @@ const UI_ARRUME = (() => {
       const tbody = document.getElementById('arrume-tbody');
       if (!tbody) { UI.setLoading(false); return; }
 
+      // Agregar campo descripción si no existe
+      let descEl = document.getElementById('arrume-descripcion');
+      if (!descEl) {
+        const descWrap = document.createElement('div');
+        descWrap.style.cssText = 'margin-bottom:1rem';
+        descWrap.innerHTML = `
+          <label style="font-size:.875rem;font-weight:700;color:var(--gray-700);display:block;margin-bottom:.375rem">
+            Descripción del conteo <span style="color:var(--danger)">*</span>
+          </label>
+          <textarea id="arrume-descripcion" class="form-control" rows="2"
+            placeholder="Ej: Conteo realizado por Juan, turno mañana..." 
+            style="resize:vertical"></textarea>`;
+        tbody.parentElement.parentElement.insertBefore(descWrap, tbody.parentElement);
+      }
+
       tbody.innerHTML = comparativo.map(row => _buildFila(row, zonaMap)).join('');
 
       // Bindear inputs
@@ -213,6 +228,11 @@ const UI_ARRUME = (() => {
 
   // ─── Guardar todo ─────────────────────────────────────────────────────────
   async function guardarTodoElConteo() {
+    const desc = document.getElementById('arrume-descripcion')?.value.trim();
+    if (!desc) {
+      UI.toast('La descripción del conteo es obligatoria', 'error');
+      return;
+    }
     const contadoPor = AUTH.getCurrentUser() || '';
     const filas = Object.entries(_conteos)
       .filter(([, v]) => v.grandes_fisico !== '' || v.pequenas_fisico !== '')
@@ -229,7 +249,7 @@ const UI_ARRUME = (() => {
 
     UI.setLoading(true);
     try {
-      const n = await DB_ARRUME.guardarConteoMasivo(filas, contadoPor);
+      const n = await DB_ARRUME.guardarConteoMasivo(filas, contadoPor, desc);
       UI.toast(`✓ ${n} zona${n !== 1 ? 's' : ''} guardada${n !== 1 ? 's' : ''}`, 'success');
       // Marcar como guardadas en el estado local
       filas.forEach(f => { _conteoGuardado[f.zona_id] = true; });

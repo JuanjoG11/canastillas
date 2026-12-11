@@ -229,7 +229,7 @@
       <!-- Comparativo Auxiliar vs Punto -->
       <div id="comp-panel" class="hidden">
         <div class="comp-box">
-          <div class="comp-kpi">
+          <div class="comp-kpi" style="display:none">
             <div class="comp-kpi-lbl">Validó Auxiliar</div>
             <div class="comp-kpi-val" id="val-aux" style="color:var(--brand)">0</div>
           </div>
@@ -237,7 +237,7 @@
             <div class="comp-kpi-lbl">Llegaron Punto</div>
             <div class="comp-kpi-val" id="val-punto" style="color:var(--gray-900)">0</div>
           </div>
-          <div class="comp-kpi">
+          <div class="comp-kpi" style="display:none">
             <div class="comp-kpi-lbl">Diferencia</div>
             <div class="comp-kpi-val" id="val-dif">0</div>
           </div>
@@ -507,8 +507,7 @@
       _auxCant = prestamos;
       document.getElementById('val-aux').textContent = _auxCant;
       document.getElementById('aux-detalle-txt').textContent =
-        `Facturado al punto: ${factCant} · Auxiliar validó: ${prestamos} préstamo(s)` +
-        (recuperaciones > 0 ? ` · ${recuperaciones} recuperación(es)` : '');
+        `Facturado al punto: ${factCant}`;
       actualizarDiferencia();
     } catch (err) {
       toast('Error consultando auxiliar: ' + err.message, 'err');

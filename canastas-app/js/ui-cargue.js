@@ -88,6 +88,10 @@ const UI_CARGUE = (() => {
                     ? `<button class="btn btn-primary btn-sm"
                         onclick="APP.navigateTo('recibo-cuadre')">Ir a cuadre</button>`
                     : ''}
+                  ${d.estado === 'en_ruta' && AUTH.tieneAlgunRol('aux_despacho','administrador','jefe_logistico')
+                    ? `<button class="btn btn-secondary btn-sm"
+                        onclick="UI_CARGUE.anularDespacho('${d.id}')">Anular</button>`
+                    : ''}
                 </div>
               </div>
             </div>`;
@@ -112,13 +116,15 @@ const UI_CARGUE = (() => {
 
   async function abrirFormularioCargue() {
     UI.setLoading(true);
-    let vehiculos, auxiliaresEntrega, zonasLib, tipos;
+    let vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos;
     try {
-      [vehiculos, auxiliaresEntrega, zonasLib, tipos] = await Promise.all([
+      const hoy = new Date().toISOString().split('T')[0];
+      [vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos] = await Promise.all([
         DB.getVehiculos(true),
         DB_CARGUE.getAuxiliaresEntrega(true),
         DB.api('GET', '/programacion_zona?estado=eq.liberada&order=fecha_operacion.desc,zona.asc'),
         DB.getTipos(),
+        DB_CARGUE.getDespachos(hoy),
       ]);
     } catch (err) {
       UI.setLoading(false);
@@ -127,24 +133,56 @@ const UI_CARGUE = (() => {
     }
     UI.setLoading(false);
 
+    // Filtrar auxiliares y vehículos ya ocupados en despachos activos del día
+    const despActivos = despachosHoyActivos.filter(d => d.estado === 'en_ruta');
+    const auxOcupados = new Set(despActivos.map(d => d.aux_entrega_1_id).filter(Boolean));
+    const vehOcupados = new Set(despActivos.map(d => d.vehiculo_placa).filter(v => v && v !== 'N/A'));
+
+    const auxDisponibles = auxiliaresEntrega.filter(a => !auxOcupados.has(a.id));
+    const vehDisponibles = vehiculos.filter(v => !vehOcupados.has(v.placa));
+
     const tipoMap = {};
     tipos.forEach(t => { tipoMap[t.id] = t; });
 
-    const auxEntrega = auxiliaresEntrega;
-    const ajustes = {}; // { programacionId: { reduccion, bajas, neg_leche, documento_soporte } }
+    const auxEntrega = auxDisponibles;
+    const ajustes = {}; // { programacionId: { reduccion, bajas, neg_leche, transitorios } }
+
+    // Calcular restantes considerando despachos previos del día
+    const hoy = new Date().toISOString().split('T')[0];
+    const despachosHoy = await DB_CARGUE.getDespachos(hoy);
+    const despActivosIds = despachosHoy
+      .filter(d => d.estado !== 'anulado')
+      .map(d => d.id);
+
+    const yaDesp = {}; // { programacion_id: cantidad_ya_despachada }
+    for (const did of despActivosIds) {
+      const det = await DB_CARGUE.getDespachoDetalle(did);
+      det.forEach(d => {
+        yaDesp[d.programacion_id] = (yaDesp[d.programacion_id] || 0) + (d.cantidad_final || 0);
+      });
+    }
+
+    zonasLib = zonasLib.map(z => ({
+      ...z,
+      cantidad_programada: Math.max(0, z.cantidad_programada - (yaDesp[z.id] || 0)),
+    })).filter(z => z.cantidad_programada > 0);
 
     await UI.openDrawer('Nuevo cargue', () => `
       <form id="form-cargue" novalidate>
         <div class="form-group">
           <label>Vehículo <span class="text-muted text-sm">(informativo, opcional)</span></label>
-          <select id="c-vehiculo" class="form-control">
+          <input type="text" id="c-veh-buscar" class="form-control" placeholder="🔍 Buscar vehículo..." autocomplete="off" />
+          <div id="c-veh-lista" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);display:none"></div>
+          <select id="c-vehiculo" class="form-control" style="display:none">
             <option value="N/A">Sin vehículo / No aplica</option>
-            ${vehiculos.map(v => `<option value="${UI.escapeHtml(v.placa)}">${UI.escapeHtml(v.placa)}${v.descripcion ? ' — ' + UI.escapeHtml(v.descripcion) : ''}</option>`).join('')}
+            ${vehDisponibles.map(v => `<option value="${UI.escapeHtml(v.placa)}">${UI.escapeHtml(v.placa)}${v.descripcion ? ' — ' + UI.escapeHtml(v.descripcion) : ''}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label>Auxiliar que recibe las canastillas</label>
-          <select id="c-aux-entrega-1" class="form-control" required>
+          <input type="text" id="c-aux-buscar" class="form-control" placeholder="🔍 Buscar auxiliar..." autocomplete="off" />
+          <div id="c-aux-lista" style="max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);display:none"></div>
+          <select id="c-aux-entrega-1" class="form-control" style="display:none" required>
             <option value="">Seleccionar...</option>
             ${auxEntrega.map(u => `<option value="${u.id}">${UI.escapeHtml(u.nombre)}</option>`).join('')}
           </select>
@@ -189,8 +227,9 @@ const UI_CARGUE = (() => {
         const aj       = ajustes[id] || {};
         const red      = Math.max(0, parseInt(aj.reduccion || '0', 10) || 0);
         const bajas    = Math.max(0, parseInt(aj.bajas     || '0', 10) || 0);
-        const neg      = tipoId === 'grande' ? Math.max(0, parseInt(aj.neg_leche || '0', 10) || 0) : 0;
-        const cantFin  = cantLib - red + bajas - neg;
+        const neg      = Math.max(0, parseInt(aj.neg_leche || '0', 10) || 0);
+        const trans    = Math.max(0, parseInt(aj.transitorios || '0', 10) || 0);
+        const cantFin  = cantLib - red + bajas - neg + trans;
 
         if (cantFin < 0) {
           UI.toast(`Los ajustes en la zona ${cb.dataset.zona} superan lo liberado (${cantLib})`, 'error');
@@ -198,15 +237,16 @@ const UI_CARGUE = (() => {
         }
 
         zonas.push({
-          programacionId:     id,
-          zona:               cb.dataset.zona,
-          tipo_id:            tipoId,
-          cantidad:           cantFin,
-          cantidad_liberada:  cantLib,
-          cantidad_reduccion: red,
-          cantidad_bajas:     bajas,
-          cantidad_neg_leche: neg,
-          cantidad_final:     cantFin,
+          programacionId:        id,
+          zona:                  cb.dataset.zona,
+          tipo_id:               tipoId,
+          cantidad:              cantFin,
+          cantidad_liberada:     cantLib,
+          cantidad_reduccion:    red,
+          cantidad_bajas:        bajas,
+          cantidad_neg_leche:    neg,
+          cantidad_transitorios: trans,
+          cantidad_final:        cantFin,
         });
       }
 
@@ -237,11 +277,9 @@ const UI_CARGUE = (() => {
             const id       = cb.value;
             const zona     = cb.dataset.zona;
             const tipoId   = cb.dataset.tipo;
-            const esGrande = tipoId === 'grande';
             const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
-            const aj       = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0 };
-            const negVal   = esGrande ? (aj.neg_leche || 0) : 0;
-            const cantFin  = cantLib - (aj.reduccion || 0) + (aj.bajas || 0) - negVal;
+            const aj       = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0 };
+            const cantFin  = cantLib - (aj.reduccion || 0) + (aj.bajas || 0) - (aj.neg_leche || 0) + (aj.transitorios || 0);
             const tNombre  = tipoMap[tipoId]?.nombre || tipoId;
 
             return `
@@ -253,28 +291,32 @@ const UI_CARGUE = (() => {
                     <strong id="c-final-${UI.escapeHtml(id)}" style="color:${cantFin < 0 ? 'var(--danger)' : 'var(--brand)'}">${cantFin}</strong>
                   </span>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(${esGrande ? 3 : 2},1fr);gap:.5rem">
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem">
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Reducción</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
                       data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="reduccion"
-                      value="${aj.reduccion || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
+                      value="${aj.reduccion || ''}" style="padding:.35rem .5rem;font-size:.85rem" />
                   </div>
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Bajas (+)</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
                       data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="bajas"
-                      value="${aj.bajas || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
+                      value="${aj.bajas || ''}" style="padding:.35rem .5rem;font-size:.85rem" />
                   </div>
-                  ${esGrande ? `
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Neg. leche</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
                       data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="neg_leche"
-                      value="${aj.neg_leche || 0}" style="padding:.35rem .5rem;font-size:.85rem" />
-                  </div>` : ''}
+                      value="${aj.neg_leche || ''}" style="padding:.35rem .5rem;font-size:.85rem" />
+                  </div>
+                  <div>
+                    <label style="font-size:.72rem;color:var(--gray-600);display:block">Transitorios (+)</label>
+                    <input type="number" min="0" class="form-control c-ajuste-num"
+                      data-id="${UI.escapeHtml(id)}" data-tipo="${UI.escapeHtml(tipoId)}" data-lib="${cantLib}" data-field="transitorios"
+                      value="${aj.transitorios || ''}" style="padding:.35rem .5rem;font-size:.85rem" />
+                  </div>
                 </div>
-                ${!esGrande ? `<div style="font-size:.72rem;color:var(--gray-500);margin-top:.35rem">Neg. leche solo aplica en cubeta grande.</div>` : ''}
               </div>`;
           }).join('')}
         </div>`;
@@ -282,14 +324,13 @@ const UI_CARGUE = (() => {
       cont.querySelectorAll('.c-ajuste-num').forEach(inp => {
         inp.addEventListener('input', () => {
           const id       = inp.dataset.id;
-          const esGrande = inp.dataset.tipo === 'grande';
           const cantLib  = parseInt(inp.dataset.lib, 10) || 0;
           const field    = inp.dataset.field;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0 };
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0 };
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
 
           const aj = ajustes[id];
-          const fin = cantLib - aj.reduccion + aj.bajas - (esGrande ? aj.neg_leche : 0);
+          const fin = cantLib - aj.reduccion + aj.bajas - aj.neg_leche + (aj.transitorios || 0);
           const finEl = document.getElementById(`c-final-${id}`);
           if (finEl) {
             finEl.textContent = fin;
@@ -302,6 +343,91 @@ const UI_CARGUE = (() => {
     document.querySelectorAll('input[name="zonas"]').forEach(cb => {
       cb.addEventListener('change', _renderAjustesZonas);
     });
+
+    // Bindear búsqueda de auxiliar
+    setTimeout(() => {
+      // ── Búsqueda vehículo ──
+      const vehBuscar = document.getElementById('c-veh-buscar');
+      const vehLista  = document.getElementById('c-veh-lista');
+      const vehSelect = document.getElementById('c-vehiculo');
+      if (vehBuscar && vehLista && vehSelect) {
+        const vehItems = [
+          { placa: 'N/A', label: 'Sin vehículo / No aplica' },
+          ...vehDisponibles.map(v => ({ placa: v.placa, label: v.placa + (v.descripcion ? ' — ' + v.descripcion : '') })),
+        ];
+
+        function _renderVehLista(filtro) {
+          const q = (filtro || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const items = q
+            ? vehItems.filter(v => v.label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q))
+            : vehItems;
+          if (!items.length) {
+            vehLista.innerHTML = `<div style="padding:.5rem .75rem;font-size:.85rem;color:var(--gray-500)">Sin resultados</div>`;
+          } else {
+            vehLista.innerHTML = items.map(v =>
+              `<div class="cli-item-veh" data-placa="${UI.escapeHtml(v.placa)}" data-label="${UI.escapeHtml(v.label)}"
+                style="padding:.5rem .75rem;cursor:pointer;border-bottom:1px solid var(--gray-100);font-size:.88rem;font-weight:600">
+                ${UI.escapeHtml(v.label)}
+              </div>`
+            ).join('');
+            vehLista.querySelectorAll('.cli-item-veh').forEach(item => {
+              item.addEventListener('click', () => {
+                vehSelect.value  = item.dataset.placa;
+                vehBuscar.value  = item.dataset.label;
+                vehLista.style.display = 'none';
+              });
+            });
+          }
+          vehLista.style.display = items.length || q ? 'block' : 'none';
+        }
+
+        vehBuscar.addEventListener('focus', () => _renderVehLista(vehBuscar.value));
+        vehBuscar.addEventListener('input', () => _renderVehLista(vehBuscar.value));
+        document.addEventListener('click', e => {
+          if (!vehBuscar.contains(e.target) && !vehLista.contains(e.target))
+            vehLista.style.display = 'none';
+        });
+      }
+
+      // ── Búsqueda auxiliar ──
+      const auxBuscar = document.getElementById('c-aux-buscar');
+      const auxLista  = document.getElementById('c-aux-lista');
+      const auxSelect = document.getElementById('c-aux-entrega-1');
+      if (!auxBuscar || !auxLista || !auxSelect) return;
+
+      function _renderAuxLista(filtro) {
+        const q = (filtro || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const items = q
+          ? auxEntrega.filter(u => u.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q))
+          : auxEntrega;
+        if (!items.length) {
+          auxLista.innerHTML = `<div style="padding:.5rem .75rem;font-size:.85rem;color:var(--gray-500)">Sin resultados</div>`;
+        } else {
+          auxLista.innerHTML = items.map(u =>
+            `<div class="cli-item-aux" data-id="${UI.escapeHtml(u.id)}" data-nombre="${UI.escapeHtml(u.nombre)}"
+              style="padding:.5rem .75rem;cursor:pointer;border-bottom:1px solid var(--gray-100);font-size:.88rem;font-weight:600">
+              ${UI.escapeHtml(u.nombre)}
+            </div>`
+          ).join('');
+          auxLista.querySelectorAll('.cli-item-aux').forEach(item => {
+            item.addEventListener('click', () => {
+              auxSelect.value = item.dataset.id;
+              auxBuscar.value = item.dataset.nombre;
+              auxLista.style.display = 'none';
+            });
+          });
+        }
+        auxLista.style.display = items.length || q ? 'block' : 'none';
+      }
+
+      auxBuscar.addEventListener('focus', () => _renderAuxLista(auxBuscar.value));
+      auxBuscar.addEventListener('input', () => _renderAuxLista(auxBuscar.value));
+      document.addEventListener('click', e => {
+        if (!auxBuscar.contains(e.target) && !auxLista.contains(e.target)) {
+          auxLista.style.display = 'none';
+        }
+      }, { once: false });
+    }, 150);
   }
 
   async function _procesarCargue({ vehiculo, auxDesp, auxEnt1, zonas, tipoMap }) {
@@ -467,11 +593,35 @@ const UI_CARGUE = (() => {
     UI.setLoading(false);
   }
 
+  async function anularDespacho(despachoId) {
+    const ok = await UI.showModal({
+      title: 'Anular despacho',
+      body: '¿Seguro que deseas anular este despacho? Las zonas volverán a estado liberada.',
+      confirmLabel: 'Anular',
+    });
+    if (!ok) return;
+    UI.setLoading(true);
+    try {
+      const detalle = await DB_CARGUE.getDespachoDetalle(despachoId);
+      for (const d of detalle) {
+        if (d.programacion_id) {
+          await DB_PROG.actualizarEstadoZona(d.programacion_id, 'liberada');
+        }
+      }
+      await DB_CARGUE.actualizarDespacho(despachoId, { estado: 'anulado' });
+      UI.toast('Despacho anulado. Zonas devueltas a liberada.', 'success');
+      await render();
+    } catch (err) {
+      UI.toast('Error al anular: ' + err.message, 'error');
+    }
+    UI.setLoading(false);
+  }
+
   function _abrev(nombre) {
     if (!nombre) return '';
     const p = nombre.split(' ');
     return p.length >= 2 ? p[0] + ' ' + p[1] : p[0];
   }
 
-  return { render, verDetalle, abrirFormularioCargue };
+  return { render, verDetalle, abrirFormularioCargue, anularDespacho };
 })();

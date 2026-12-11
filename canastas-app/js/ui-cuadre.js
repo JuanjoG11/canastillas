@@ -119,6 +119,13 @@ const UI_CUADRE = (() => {
     const clienteMap = {};
     clientes.forEach(c => { clienteMap[c.id] = c.nombre; });
 
+    // Filtrar clientes a solo los de las zonas del despacho
+    const zonasDespacho = detalle.map(d => String(d.zona || '').trim());
+    const clientesEnRuta = clientes.filter(c => {
+      if (!c.zona) return false;
+      return zonasDespacho.some(z => String(z).startsWith(String(c.zona).trim()) || String(c.zona).trim() === String(z).trim());
+    });
+
     // Calcular salió por tipo desde detalle
     const salio = {};
     detalle.forEach(d => {
@@ -198,26 +205,29 @@ const UI_CUADRE = (() => {
         <div class="card" style="margin-bottom:1rem;padding:.875rem;border-left:4px solid var(--brand)">
           <div style="font-weight:700;font-size:.9rem;margin-bottom:.5rem">Comprobantes de clientes (préstamo / recuperación)</div>
           ${compHtml}
-          ${clientes.length ? `
+          <div style="margin-top:.5rem;padding:.5rem .75rem;background:var(--success-light);border-radius:var(--radius-sm);font-size:.82rem;font-weight:700;color:#166534">
+            Recuperaciones del cliente: ${comprobantes.filter(c=>c.tipo_movimiento==='recuperacion').reduce((s,c)=>s+c.cantidad,0)} canastillas
+          </div>
+          ${clientesEnRuta.length ? `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.5rem">
             <select id="comp-cliente" class="form-control form-control-sm" style="grid-column:1 / -1">
               <option value="">Seleccionar cliente...</option>
-              ${clientes.map(c => `<option value="${c.id}">${UI.escapeHtml((c.codigo ? c.codigo + ' · ' : '') + c.nombre)}</option>`).join('')}
+              ${clientesEnRuta.map(c => `<option value="${c.id}">${UI.escapeHtml((c.codigo ? c.codigo + ' · ' : '') + c.nombre)}</option>`).join('')}
             </select>
             <select id="comp-mov" class="form-control form-control-sm">
               <option value="prestamo">Préstamo (carga al cliente)</option>
               <option value="recuperacion">Recuperación (abona cliente)</option>
             </select>
             <select id="comp-tipo" class="form-control form-control-sm">
-              ${tipos.map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
+              ${tipos.filter(t => t.id !== 'mediana').map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
             </select>
             <input id="comp-cant" class="form-control form-control-sm" type="number" inputmode="numeric" min="1" placeholder="Cantidad" />
             <label class="btn btn-secondary btn-sm" style="margin:0;text-align:center;cursor:pointer">
-              📷 <span id="comp-foto-lbl">Foto (opcional)</span>
+              📷 <span id="comp-foto-lbl">Seleccionar foto *</span>
               <input id="comp-foto" type="file" accept="image/*" capture="environment" class="hidden" />
             </label>
             <button type="button" id="btn-agregar-comp" class="btn btn-primary btn-sm" style="grid-column:1 / -1">+ Agregar comprobante</button>
-          </div>` : `<p class="text-muted text-sm" style="margin:0">Sin clientes activos. Robin puede cargarlos en <strong>Clientes</strong>.</p>`}
+          </div>` : `<p class="text-muted text-sm" style="margin:0">Sin clientes en la ruta activa.</p>`}
         </div>`}
 
         ${cardsHtml}
@@ -247,7 +257,7 @@ const UI_CUADRE = (() => {
       document.getElementById('comp-foto')?.addEventListener('change', e => {
         const f = e.target.files?.[0];
         const lbl = document.getElementById('comp-foto-lbl');
-        if (lbl) lbl.textContent = f ? 'Foto lista ✓' : 'Foto (opcional)';
+        if (lbl) lbl.textContent = f ? 'Foto lista ✓' : 'Seleccionar foto *';
       });
       document.getElementById('btn-agregar-comp')?.addEventListener('click', async () => {
         const clienteId = document.getElementById('comp-cliente')?.value;
@@ -258,6 +268,7 @@ const UI_CUADRE = (() => {
 
         if (!clienteId)         { UI.toast('Selecciona un cliente', 'error'); return; }
         if (!cant || cant <= 0) { UI.toast('Ingresa una cantidad válida', 'error'); return; }
+        if (!fotoFile)          { UI.toast('La foto del comprobante es obligatoria', 'error'); return; }
 
         UI.setLoading(true);
         try {
