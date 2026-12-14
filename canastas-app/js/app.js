@@ -819,6 +819,13 @@ const APP = (() => {
         await DB.upsertZona(r.zona, r.tipo_id || null);
 
         // Programacion_zona: upsert por fecha + zona
+        const pzData = porZonaEntries.find(([z]) => z === r.zona);
+        const clientesZona = pzData?.[1]?.clientes || [];
+        // Concatenar nombres de clientes de la zona para mostrar en el tablero
+        const nombresClientes = clientesZona.length
+          ? clientesZona.map(c => c.nombre).filter(Boolean).join(' / ')
+          : null;
+
         await DB.api('POST',
           '/programacion_zona?on_conflict=fecha_operacion,zona',
           {
@@ -828,6 +835,7 @@ const APP = (() => {
             tipo_id:             r.tipo_id || 'pequena',  // fallback
             cantidad_programada: r.cantidad,
             estado:              'programada',
+            nombre_cliente:      nombresClientes,
           },
           { Prefer: 'resolution=merge-duplicates,return=representation' }
         );

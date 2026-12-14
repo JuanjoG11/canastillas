@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Acta Auxiliares · Control de Canastillas TYM</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+
+    @page { size: letter portrait; margin: 12mm 14mm; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      background: #fff; color: #1e293b;
+      font-size: 9pt; line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* ── BANDA TOP ── */
+    .top {
+      background: linear-gradient(135deg, #0a2f5a, #1a6bb5);
+      border-radius: 8px; padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .top-left { display: flex; align-items: center; gap: 10px; }
+    .top-icon {
+      width: 36px; height: 36px; background: rgba(255,255,255,.18);
+      border-radius: 8px; display: flex; align-items: center;
+      justify-content: center; font-size: 1.2rem;
+    }
+    .top-empresa strong { font-size: 10pt; color: #fff; display: block; }
+    .top-empresa span   { font-size: 7.5pt; color: rgba(255,255,255,.65); }
+    .top-right { text-align: right; color: #fff; }
+    .top-right .num  { font-size: 10pt; font-weight: 900; }
+    .top-right .fch  { font-size: 7.5pt; opacity: .7; margin-top: 1px; }
+
+    /* ── TÍTULO ── */
+    .titulo { text-align: center; margin-bottom: 8px; }
+    .titulo h1 { font-size: 13pt; font-weight: 900; color: #0a2f5a; }
+    .titulo p  { font-size: 8pt; color: #64748b; margin-top: 2px; }
+    .divider {
+      display: flex; align-items: center; gap: 8px; margin: 5px 0 10px;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1.5px;
+      background: linear-gradient(to right, transparent, #0F4C81, transparent);
+    }
+
+    /* ── TEXTO ACTA ── */
+    .acta-box {
+      background: #EFF6FF; border: 1.5px solid #BFDBFE;
+      border-left: 4px solid #0F4C81;
+      border-radius: 7px; padding: 10px 14px;
+      font-size: 9pt; color: #1e3a5f; line-height: 1.65;
+      margin-bottom: 10px; text-align: justify;
+    }
+    .acta-box strong { color: #0F4C81; }
+
+    /* ── INFO RESPONSABLE ── */
+    .resp-row {
+      display: flex; gap: 10px; margin-bottom: 10px;
+      font-size: 8.5pt;
+    }
+    .resp-pill {
+      background: #f1f5f9; border: 1.5px solid #e2e8f0;
+      border-radius: 6px; padding: 5px 10px;
+      display: flex; flex-direction: column;
+    }
+    .resp-pill .lbl { font-size: 7pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; }
+    .resp-pill .val { font-size: 9pt; font-weight: 700; color: #0f172a; margin-top: 1px; }
+
+    /* ── TABLA FIRMAS ── */
+    .firmas-titulo {
+      font-size: 8pt; font-weight: 800; text-transform: uppercase;
+      letter-spacing: .07em; color: #0F4C81;
+      border-bottom: 1.5px solid #0F4C81;
+      padding-bottom: 3px; margin-bottom: 8px;
+    }
+    table {
+      width: 100%; border-collapse: collapse;
+      font-size: 8pt;
+    }
+    thead th {
+      background: #0F4C81; color: #fff;
+      padding: 5px 8px; text-align: left;
+      font-size: 7.5pt; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody td {
+      padding: 5px 8px; border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    .td-num  { width: 24px; text-align: center; color: #94a3b8; font-weight: 700; }
+    .td-nombre { font-weight: 700; color: #0f172a; }
+    .td-cc { font-family: monospace; color: #475569; font-size: 7.5pt; }
+    .td-firma { width: 160px; }
+    .firma-line {
+      border-bottom: 1px solid #334155;
+      height: 22px; width: 100%;
+    }
+
+    /* ── PIE ── */
+    .pie {
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid #e2e8f0; margin-top: 10px; padding-top: 5px;
+      font-size: 7pt; color: #94a3b8;
+    }
+    .pie-badge {
+      background: #0F4C81; color: #fff; font-size: 6pt; font-weight: 800;
+      padding: 2px 6px; border-radius: 20px; text-transform: uppercase;
+    }
+
+    /* ── Salto de página ── */
+    @media print {
+      tr { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BANDA TOP -->
+  <div class="top">
+    <div class="top-left">
+      <div class="top-icon">🧺</div>
+      <div class="top-empresa">
+        <strong>Tiendas y Marcas del Eje Cafetero S.A.S.</strong>
+        <span>NIT 900.973.932-9 · Dosquebradas, Risaralda</span>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="num">AUX-DESC-2025</div>
+      <div class="fch" id="fecha-hdr"></div>
+    </div>
+  </div>
+
+  <!-- TÍTULO -->
+  <div class="titulo">
+    <h1>Acta de Socialización y Autorización de Descuento</h1>
+    <p>Auxiliares de Entrega · Control de Canastillas TYM</p>
+  </div>
+  <div class="divider"><span>🧺</span></div>
+
+  <!-- TEXTO DEL ACTA -->
+  <div class="acta-box">
+    En <strong>Dosquebradas</strong>, el día <strong id="fecha-texto"></strong>, la empresa
+    <strong>Tiendas y Marcas del Eje Cafetero S.A.S.</strong> socializó con los auxiliares de entrega
+    abajo relacionados el funcionamiento de la aplicación <strong>Control de Canastillas TYM</strong>,
+    mediante la cual se registra el cargue diario de canastillas al vehículo, los préstamos a clientes
+    en ruta y el cuadre al regreso. Se explicó que al momento del cuadre, si el auxiliar presenta
+    un faltante de canastillas sin justificación válida, la empresa queda autorizada para realizar
+    el descuento correspondiente por nómina, conforme al artículo 149 del Código Sustantivo del Trabajo.
+    Cada firmante declara haber entendido el proceso y aceptar estas condiciones.
+  </div>
+
+  <!-- RESPONSABLE -->
+  <div class="resp-row">
+    <div class="resp-pill">
+      <span class="lbl">Socializado por</span>
+      <span class="val">Juan José Colorado Gutiérrez</span>
+    </div>
+    <div class="resp-pill">
+      <span class="lbl">Cédula</span>
+      <span class="val">1.089.380.738</span>
+    </div>
+    <div class="resp-pill">
+      <span class="lbl">Cargo</span>
+      <span class="val">Administrador del Sistema</span>
+    </div>
+  </div>
+
+  <!-- TABLA DE FIRMAS -->
+  <div class="firmas-titulo">✍️ Firmas de los auxiliares</div>
+  <table>
+    <thead>
+      <tr>
+        <th class="td-num">#</th>
+        <th>Nombre completo</th>
+        <th>Cédula</th>
+        <th>Firma</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class="td-num">1</td><td class="td-nombre">Jhon Wilson Giraldo Carvajal</td><td class="td-cc">1.002.730.727</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">2</td><td class="td-nombre">Yhony Alexander López López</td><td class="td-cc">1.053.849.016</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">3</td><td class="td-nombre">Juan David Rico Sánchez</td><td class="td-cc">1.088.825.425</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">4</td><td class="td-nombre">Rovinson Torres Rivera</td><td class="td-cc">10.138.323</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">5</td><td class="td-nombre">Juan Esteban Gallego Diez</td><td class="td-cc">1.088.352.440</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">6</td><td class="td-nombre">Yerfrey Flórez Arroyave</td><td class="td-cc">1.094.956.074</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">7</td><td class="td-nombre">Milton Gilmer Osorio Calle</td><td class="td-cc">1.099.204.769</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">8</td><td class="td-nombre">Arbey de Jesús Largo Largo</td><td class="td-cc">9.910.933</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">9</td><td class="td-nombre">Cesar Augusto Castillo Londoño</td><td class="td-cc">10.033.035</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">10</td><td class="td-nombre">Christian David Caicedo Montaño</td><td class="td-cc">1.112.227.774</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">11</td><td class="td-nombre">José Alexander Constain Perlaza</td><td class="td-cc">1.112.226.698</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">12</td><td class="td-nombre">Juan Alejandro Franco Marín</td><td class="td-cc">1.087.559.558</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">13</td><td class="td-nombre">Luis Carlos Cadavid Restrepo</td><td class="td-cc">1.112.778.308</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">14</td><td class="td-nombre">Brahian Stiven Valencia Iglesias</td><td class="td-cc">1.089.933.391</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">15</td><td class="td-nombre">John Edwar Zapata Acevedo</td><td class="td-cc">1.088.249.115</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">16</td><td class="td-nombre">Marlon Moisés Murillo Ramírez</td><td class="td-cc">1.088.361.047</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">17</td><td class="td-nombre">Sebastián Montes Rendón</td><td class="td-cc">1.089.382.721</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">18</td><td class="td-nombre">Brandon Steven Gil Báez</td><td class="td-cc">1.004.671.619</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">19</td><td class="td-nombre">Juan Manuel Delgado Narváez</td><td class="td-cc">1.004.778.577</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">20</td><td class="td-nombre">Yeison David Rendón Soto</td><td class="td-cc">1.007.783.801</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">21</td><td class="td-nombre">Juan David Quintero Grajales</td><td class="td-cc">1.088.308.341</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">22</td><td class="td-nombre">Oscar Mauricio Guarumo Clavijo</td><td class="td-cc">10.005.257</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">23</td><td class="td-nombre">Andrés Felipe Ríos Caicedo</td><td class="td-cc">1.038.768.016</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">24</td><td class="td-nombre">Quebin Andrés Lotero Zapata</td><td class="td-cc">1.004.669.724</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">25</td><td class="td-nombre">Santiago Henao Morales</td><td class="td-cc">1.004.737.907</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">26</td><td class="td-nombre">Yesid Patiño Lasso</td><td class="td-cc">1.004.671.599</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">27</td><td class="td-nombre">Germán Gálvez Cortés</td><td class="td-cc">10.027.683</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">28</td><td class="td-nombre">Pablo Eliecer Ramírez Vargas</td><td class="td-cc">1.077.087.340</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">29</td><td class="td-nombre">Jhon Fredy Moreno</td><td class="td-cc">18.517.128</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">30</td><td class="td-nombre">Elkin García Ocampo</td><td class="td-cc">9.726.421</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">31</td><td class="td-nombre">John Edwar Gil Gómez</td><td class="td-cc">1.087.490.083</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">32</td><td class="td-nombre">Carlos Alberto Jiménez Jácome</td><td class="td-cc">1.064.723.579</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">33</td><td class="td-nombre">Abrahan Alberto Ríos Ramírez</td><td class="td-cc">1.088.362.860</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">34</td><td class="td-nombre">Jhon Stiven Utima Grajales</td><td class="td-cc">1.140.064.142</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">35</td><td class="td-nombre">Jaider Antonio Martínez Palacios</td><td class="td-cc">1.079.099.144</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">36</td><td class="td-nombre">Juan José Contreras Hernández</td><td class="td-cc">1.064.310.724</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">37</td><td class="td-nombre">Manuel Alejandro Ramírez Ovalle</td><td class="td-cc">1.089.097.145</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">38</td><td class="td-nombre">Samuel Andrés Arias Arcila</td><td class="td-cc">1.055.831.421</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">39</td><td class="td-nombre">Cristian Mauricio Giraldo Ramírez</td><td class="td-cc">1.004.669.887</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">40</td><td class="td-nombre">Oscar Mauricio Restrepo Moreno</td><td class="td-cc">18.519.474</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+      <tr><td class="td-num">41</td><td class="td-nombre">Michael Steven Henao Rodríguez</td><td class="td-cc">1.088.331.177</td><td class="td-firma"><div class="firma-line"></div></td></tr>
+    </tbody>
+  </table>
+
+  <!-- PIE -->
+  <div class="pie">
+    <span>Tiendas y Marcas del Eje Cafetero S.A.S. · NIT 900.973.932-9 · Dosquebradas, Risaralda</span>
+    <span><span class="pie-badge">Documento interno</span></span>
+  </div>
+
+  <script>
+    const h = new Date();
+    const dd = String(h.getDate()).padStart(2,'0');
+    const mm = String(h.getMonth()+1).padStart(2,'0');
+    document.getElementById('fecha-hdr').textContent = `${dd}/${mm}/${h.getFullYear()}`;
+    document.getElementById('fecha-texto').textContent =
+      h.toLocaleDateString('es-CO', { day:'numeric', month:'long', year:'numeric' });
+  </script>
+
+</body>
+</html>

@@ -134,18 +134,17 @@
     /* ── FIRMAS ── */
     .firmas {
       display: grid; grid-template-columns: repeat(3,1fr);
-      gap: 10px; padding-top: 2px;
+      gap: 14px 10px; padding-top: 2px;
     }
     .firma { text-align: center; }
     .firma-sp {
-      height: 42px;
+      height: 38px;
       border-bottom: 1.5px solid #334155;
       margin-bottom: 4px;
     }
     .firma.ent .firma-sp { border-color: #0F4C81; border-width: 2px; }
-    .fn { font-size: 8pt; font-weight: 700; color: #0f172a; }
-    .fc { font-size: 7pt; color: #64748b; }
-    .fcc { font-size: 7pt; color: #94a3b8; }
+    .fn  { font-size: 7.8pt; font-weight: 700; color: #0f172a; }
+    .fcc { font-size: 7pt;   color: #64748b; }
     .firma.ent .fn { color: #0F4C81; }
 
     /* ── PIE ── */
@@ -184,7 +183,7 @@
   <!-- TÍTULO -->
   <div class="titulo">
     <h1>Acta de Capacitación y Entrega de Sistema</h1>
-    <p>Control de Canastillas TYM · v1.0 · Software interno</p>
+    <p>Control de Canastillas TYM · Aplicación interna</p>
   </div>
   <div class="linea-deco"><span>🧺</span></div>
 
@@ -204,9 +203,9 @@
       <div class="ch"><span>💻 Sistema entregado</span></div>
       <div class="cb">
         <div class="g2" style="margin-bottom:0">
-          <div class="d"><div class="dl">Sistema</div><div class="dv">Control de Canastillas TYM</div></div>
+          <div class="d"><div class="dl">Nombre</div><div class="dv">Control de Canastillas TYM</div></div>
           <div class="d"><div class="dl">Versión</div><div class="dv">v1.0 · 2025</div></div>
-          <div class="d"><div class="dl">Plataforma</div><div class="dv">Web PWA · Supabase</div></div>
+          <div class="d"><div class="dl">Acceso</div><div class="dv">App desde celular o tablet</div></div>
           <div class="d"><div class="dl">Modalidad</div><div class="dv">Presencial en bodega</div></div>
         </div>
       </div>
@@ -233,51 +232,38 @@
     <div class="ch"><span>📋 Temas cubiertos</span></div>
     <div class="cb">
       <div class="temas">
-        <div class="t"><div class="tc">✓</div><span>Login por cédula y roles</span></div>
-        <div class="t"><div class="tc">✓</div><span>Importación Excel de programación</span></div>
+        <div class="t"><div class="tc">✓</div><span>Ingreso con cédula y contraseña</span></div>
+        <div class="t"><div class="tc">✓</div><span>Carga del Excel de programación</span></div>
         <div class="t"><div class="tc">✓</div><span>Tablero de zonas y verificación</span></div>
-        <div class="t"><div class="tc">✓</div><span>Liberación de zonas · despachador</span></div>
-        <div class="t"><div class="tc">✓</div><span>Cargue al vehículo con firma digital</span></div>
-        <div class="t"><div class="tc">✓</div><span>Pequeñas naranja / negra</span></div>
+        <div class="t"><div class="tc">✓</div><span>Liberación de zonas</span></div>
+        <div class="t"><div class="tc">✓</div><span>Cargue al vehículo con firma</span></div>
+        <div class="t"><div class="tc">✓</div><span>Separación pequeñas naranja / negra</span></div>
         <div class="t"><div class="tc">✓</div><span>Préstamos y recuperaciones en ruta</span></div>
-        <div class="t"><div class="tc">✓</div><span>Módulo de mercaderistas</span></div>
+        <div class="t"><div class="tc">✓</div><span>Verificación en punto de venta</span></div>
         <div class="t"><div class="tc">✓</div><span>Cuadre y recibo al regreso</span></div>
-        <div class="t"><div class="tc">✓</div><span>Autorización de descuento nómina</span></div>
-        <div class="t"><div class="tc">✓</div><span>Gestión de faltantes y estados</span></div>
-        <div class="t"><div class="tc">✓</div><span>Registro mula Alpina</span></div>
+        <div class="t"><div class="tc">✓</div><span>Documento de descuento por nómina</span></div>
+        <div class="t"><div class="tc">✓</div><span>Gestión de faltantes</span></div>
+        <div class="t"><div class="tc">✓</div><span>Registro de mula Alpina</span></div>
         <div class="t"><div class="tc">✓</div><span>Kardex de clientes</span></div>
-        <div class="t"><div class="tc">✓</div><span>Nómina · exportación Excel</span></div>
+        <div class="t"><div class="tc">✓</div><span>Exportación a Excel</span></div>
         <div class="t"><div class="tc">✓</div><span>Informes y configuración</span></div>
-        <div class="t"><div class="tc">✓</div><span>Uso en celular / tablet (PWA)</span></div>
-        <div class="t"><div class="tc">✓</div><span>Entrega de accesos y usuarios</span></div>
-        <div class="t"><div class="tc">✓</div><span>Respaldo en la nube (Supabase)</span></div>
+        <div class="t"><div class="tc">✓</div><span>Uso desde celular y tablet</span></div>
+        <div class="t"><div class="tc">✓</div><span>Entrega de usuarios y claves</span></div>
+        <div class="t"><div class="tc">✓</div><span>Carreta — cargue y cuadre</span></div>
       </div>
     </div>
   </div>
 
-  <!-- DECLARACIÓN + OBS -->
-  <div class="g2" style="margin-bottom:8px">
-    <div class="card">
-      <div class="ch"><span>📜 Declaración</span></div>
-      <div class="cb">
-        <div class="decl">
-          Los abajo firmantes declaramos que se realizó la capacitación completa del sistema
+  <!-- DECLARACIÓN -->
+  <div class="card span2" style="margin-bottom:8px">
+    <div class="ch"><span>📜 Declaración</span></div>
+    <div class="cb">
+      <div class="decl">
+          Los abajo firmantes declaramos que se realizó la capacitación completa de la aplicación
           <strong>Control de Canastillas TYM</strong>, se explicó el funcionamiento de cada módulo,
-          se entregaron accesos y se resolvieron dudas. Los usuarios se comprometen a utilizarlo
-          correctamente. Los registros generados tienen validez oficial dentro de
+          se entregaron usuarios y claves, y se resolvieron las dudas. Cada usuario se compromete
+          a utilizar la app correctamente. Los registros generados tienen validez oficial dentro de
           <strong>Tiendas y Marcas del Eje Cafetero S.A.S.</strong>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="ch"><span>📝 Observaciones</span></div>
-      <div class="cb">
-        <div class="obs">
-          <div class="obs-line"></div>
-          <div class="obs-line"></div>
-          <div class="obs-line"></div>
-          <div class="obs-line"></div>
-        </div>
       </div>
     </div>
   </div>
@@ -287,42 +273,55 @@
     <div class="ch"><span>✍️ Firmas de conformidad</span></div>
     <div class="cb">
       <div class="firmas">
+
         <div class="firma ent">
           <div class="firma-sp"></div>
           <div class="fn">Juan José Colorado Gutiérrez</div>
-          <div class="fc">Responsable · capacitación y entrega</div>
-          <div class="fcc">C.C. 1.089.380.738</div>
+          <div class="fcc">C.C. 1.089.380.738 · Responsable</div>
         </div>
+
         <div class="firma">
           <div class="firma-sp"></div>
-          <div class="fn">______________________________</div>
-          <div class="fc">Nombre: ______________________</div>
-          <div class="fcc">C.C.: ________________________</div>
+          <div class="fn">Wilson Arias</div>
+          <div class="fcc">Auxiliar de Recibo</div>
         </div>
+
         <div class="firma">
           <div class="firma-sp"></div>
-          <div class="fn">______________________________</div>
-          <div class="fc">Nombre: ______________________</div>
-          <div class="fcc">C.C.: ________________________</div>
+          <div class="fn">David Aguirre</div>
+          <div class="fcc">Auxiliar de Recibo</div>
         </div>
+
         <div class="firma">
           <div class="firma-sp"></div>
-          <div class="fn">______________________________</div>
-          <div class="fc">Nombre: ______________________</div>
-          <div class="fcc">C.C.: ________________________</div>
+          <div class="fn">Sebastián Arias</div>
+          <div class="fcc">Verificación de Zonas</div>
         </div>
+
         <div class="firma">
           <div class="firma-sp"></div>
-          <div class="fn">______________________________</div>
-          <div class="fc">Nombre: ______________________</div>
-          <div class="fcc">C.C.: ________________________</div>
+          <div class="fn">Enrique Díaz</div>
+          <div class="fcc">Programación</div>
         </div>
+
         <div class="firma">
           <div class="firma-sp"></div>
-          <div class="fn">______________________________</div>
-          <div class="fc">Nombre: ______________________</div>
-          <div class="fcc">C.C.: ________________________</div>
+          <div class="fn">María Yesenia Gutiérrez</div>
+          <div class="fcc">Cargue y Despacho</div>
         </div>
+
+        <div class="firma">
+          <div class="firma-sp"></div>
+          <div class="fn">Robinson Calderón</div>
+          <div class="fcc">Auxiliar de Despacho</div>
+        </div>
+
+        <div class="firma">
+          <div class="firma-sp"></div>
+          <div class="fn">Erika Valencia</div>
+          <div class="fcc">Administración</div>
+        </div>
+
       </div>
     </div>
   </div>
@@ -330,7 +329,7 @@
   <!-- PIE -->
   <div class="pie">
     <span>Tiendas y Marcas del Eje Cafetero S.A.S. · NIT 900.973.932-9 · Dosquebradas, Risaralda</span>
-    <span><span class="pie-badge">Documento interno</span> &nbsp;Control de Canastillas TYM v1.0</span>
+    <span><span class="pie-badge">Documento interno</span> &nbsp;Control de Canastillas TYM</span>
   </div>
 
   <script>

@@ -192,7 +192,7 @@ const UI_TABLERO = (() => {
             <thead>
               <tr>
                 <th>Zona</th>
-                <th>Tipo</th>
+                <th>Tipo · Cliente</th>
                 <th style="text-align:right">Programado</th>
                 <th style="text-align:right">Contado · Dif.</th>
                 <th>Estado</th>
@@ -321,7 +321,10 @@ const UI_TABLERO = (() => {
 
     return `<tr>
       <td style="font-family:monospace;font-weight:800;font-size:1rem">${UI.escapeHtml(z.zona)}</td>
-      <td>${UI.escapeHtml(tipo.nombre || z.tipo_id)}</td>
+      <td>
+        ${UI.escapeHtml(tipo.nombre || z.tipo_id)}
+        ${z.nombre_cliente ? `<div style="font-size:.75rem;color:var(--gray-500);margin-top:1px">${UI.escapeHtml(z.nombre_cliente)}</div>` : ''}
+      </td>
       <td style="text-align:right;font-weight:700">${z.cantidad_programada}</td>
       <td style="text-align:right">${conteoHtml}</td>
       <td><span class="zona-estado-chip ${estadoClass}">${estadoLabel}</span></td>
