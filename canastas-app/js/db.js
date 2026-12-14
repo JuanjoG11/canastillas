@@ -239,6 +239,10 @@ const DB = (() => {
     return first(data);
   }
 
+  function invalidarVehiculos() { _vehiculosCache = null; }
+  function invalidarUsuarios()  { _usuariosCache  = null; }
+  function invalidarZonas()     { _zonasCache     = null; }
+
   // ═══════════════════════════════════════════════════════
   // PARÁMETROS
   // ═══════════════════════════════════════════════════════
@@ -308,6 +312,8 @@ const DB = (() => {
     getParametros, actualizarParametros,
     // auditoria
     registrarAuditoria,
+    // invalidar cachés (para uso simultáneo)
+    invalidarVehiculos, invalidarUsuarios, invalidarZonas,
     // helpers
     api, escQ,
   };

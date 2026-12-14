@@ -5,11 +5,11 @@
 
 const UI_INFORMES = (() => {
 
-  let _bound = false;
-
   async function render() {
-    if (_bound) return;
-    _bound = true;
+    // Re-bindear siempre al entrar a la sección
+    document.querySelectorAll('.report-card').forEach(btn => {
+      btn.replaceWith(btn.cloneNode(true)); // quita listeners viejos
+    });
     document.querySelectorAll('.report-card').forEach(btn => {
       btn.addEventListener('click', () => _cargarInforme(btn.dataset.report));
     });

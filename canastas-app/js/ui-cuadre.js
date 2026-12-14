@@ -120,10 +120,10 @@ const UI_CUADRE = (() => {
     clientes.forEach(c => { clienteMap[c.id] = c.nombre; });
 
     // Filtrar clientes a solo los de las zonas del despacho
-    const zonasDespacho = detalle.map(d => String(d.zona || '').trim());
+    const zonasDespacho = new Set(detalle.map(d => String(d.zona || '').trim()));
     const clientesEnRuta = clientes.filter(c => {
       if (!c.zona) return false;
-      return zonasDespacho.some(z => String(z).startsWith(String(c.zona).trim()) || String(c.zona).trim() === String(z).trim());
+      return zonasDespacho.has(String(c.zona).trim());
     });
 
     // Calcular salió por tipo desde detalle
@@ -132,10 +132,14 @@ const UI_CUADRE = (() => {
       salio[d.tipo_id] = (salio[d.tipo_id] || 0) + d.cantidad_final;
     });
 
-    // Préstamos del día por tipo
-    const prestamos = {};
+    // Préstamos y recuperaciones del día por tipo
+    const prestamos     = {};
+    const recuperaciones = {};
     comprobantes.filter(c => c.tipo_movimiento === 'prestamo').forEach(c => {
       prestamos[c.tipo_id] = (prestamos[c.tipo_id] || 0) + c.cantidad;
+    });
+    comprobantes.filter(c => c.tipo_movimiento === 'recuperacion').forEach(c => {
+      recuperaciones[c.tipo_id] = (recuperaciones[c.tipo_id] || 0) + c.cantidad;
     });
 
     const nombreAuxEntrega = auxMap[despacho.aux_entrega_1_id] || 'Auxiliar';
@@ -144,16 +148,17 @@ const UI_CUADRE = (() => {
 
     UI.openDrawer(`Cuadre · ${_abrev(nombreAuxEntrega)}`, () => {
       const cardsHtml = tipos.map(t => {
-        const s = salio[t.id] || 0;
-        const p = prestamos[t.id] || 0;
-        const esp = s - p;
+        const s   = salio[t.id]         || 0;
+        const p   = prestamos[t.id]     || 0;
+        const rec = recuperaciones[t.id] || 0;
+        const esp = s - p + rec;
         return `
           <div class="card" id="cuadre-row-${t.id}" style="margin-bottom:.75rem;padding:.875rem">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.25rem">
               <strong style="font-size:1rem">${UI.escapeHtml(t.nombre)}</strong>
               ${esConteoCiego
                 ? `<span class="badge badge-blue" style="font-size:.7rem">Conteo ciego</span>`
-                : `<span class="text-muted text-sm">Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong> · Esperado: <strong>${esp}</strong></span>`}
+                : `<span class="text-muted text-sm">Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong>${rec > 0 ? ` · Recuperó: <strong>+${rec}</strong>` : ''} · Esperado: <strong>${esp}</strong></span>`}
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.5rem">
               <div>
@@ -179,20 +184,49 @@ const UI_CUADRE = (() => {
           </div>`;
       }).join('');
 
-      const compHtml = comprobantes.length
-        ? `<div style="margin-bottom:.65rem;display:flex;flex-direction:column;gap:.35rem">
-            ${comprobantes.map(c => {
-              const cli = clienteMap[c.cliente_id] || 'Cliente';
-              const mov = c.tipo_movimiento === 'prestamo' ? 'Préstamo' : 'Recuperación';
-              const badgeCls = c.tipo_movimiento === 'prestamo' ? 'badge-orange' : 'badge-green';
-              const tNom = tipoMap[c.tipo_id]?.nombre || c.tipo_id;
-              return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;padding:.35rem .5rem;background:var(--gray-50);border-radius:var(--radius-sm)">
-                <span><strong>${UI.escapeHtml(cli)}</strong> · ${UI.escapeHtml(tNom)} (${c.cantidad})</span>
-                <span class="badge ${badgeCls}">${mov}</span>
-              </div>`;
-            }).join('')}
-          </div>`
-        : `<p class="text-muted text-sm" style="margin-bottom:.65rem">Sin comprobantes registrados aún.</p>`;
+      // Separar comprobantes: los del auxiliar (digitado_por_id = null) vs los del cuadre
+      const compAux    = comprobantes.filter(c => c.digitado_por_id === null);
+      const compCuadre = comprobantes.filter(c => c.digitado_por_id !== null);
+
+      const totalPrestamosAux    = compAux.filter(c => c.tipo_movimiento === 'prestamo').reduce((s,c) => s + c.cantidad, 0);
+      const totalRecupAux        = compAux.filter(c => c.tipo_movimiento === 'recuperacion').reduce((s,c) => s + c.cantidad, 0);
+      const totalPrestadosCuadre = compCuadre.filter(c => c.tipo_movimiento === 'prestamo').reduce((s,c) => s + c.cantidad, 0);
+      const totalRecupCuadre     = compCuadre.filter(c => c.tipo_movimiento === 'recuperacion').reduce((s,c) => s + c.cantidad, 0);
+
+      const _filaComp = (c) => {
+        const cli      = clienteMap[c.cliente_id] || 'Cliente';
+        const mov      = c.tipo_movimiento === 'prestamo' ? 'Préstamo' : 'Recuperación';
+        const badgeCls = c.tipo_movimiento === 'prestamo' ? 'badge-orange' : 'badge-green';
+        const tNom     = tipoMap[c.tipo_id]?.nombre || c.tipo_id;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;padding:.35rem .5rem;background:var(--gray-50);border-radius:var(--radius-sm)">
+          <span><strong>${UI.escapeHtml(cli)}</strong> · ${UI.escapeHtml(tNom)} (${c.cantidad})</span>
+          <span class="badge ${badgeCls}">${mov}</span>
+        </div>`;
+      };
+
+      const compHtml = `
+        ${compAux.length ? `
+          <div style="font-size:.78rem;font-weight:800;color:var(--brand);margin-bottom:.3rem;margin-top:.25rem">
+            📱 Registrados por el auxiliar en ruta
+            ${totalPrestamosAux > 0 ? `<span style="color:var(--warning);margin-left:.5rem">— ${totalPrestamosAux} en préstamo (no generan faltante)</span>` : ''}
+            ${totalRecupAux > 0     ? `<span style="color:var(--success);margin-left:.5rem">— ${totalRecupAux} recuperadas</span>` : ''}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:.35rem;margin-bottom:.65rem">
+            ${compAux.map(_filaComp).join('')}
+          </div>` : `<p class="text-muted text-sm" style="margin-bottom:.5rem">El auxiliar no registró movimientos en ruta.</p>`}
+
+        ${compCuadre.length ? `
+          <div style="font-size:.78rem;font-weight:800;color:var(--gray-600);margin-bottom:.3rem">
+            🖥️ Registrados en bodega
+          </div>
+          <div style="display:flex;flex-direction:column;gap:.35rem;margin-bottom:.65rem">
+            ${compCuadre.map(_filaComp).join('')}
+          </div>` : ''}
+
+        <div style="padding:.5rem .75rem;background:var(--brand-light);border-radius:var(--radius-sm);font-size:.82rem;font-weight:700;color:var(--brand-dark)">
+          En préstamo (descuenta del esperado): <strong>${totalPrestamosAux + totalPrestadosCuadre}</strong> ·
+          Recuperadas: <strong>${totalRecupAux + totalRecupCuadre}</strong>
+        </div>`;
 
       return `
         <div style="margin-bottom:1rem">
@@ -203,31 +237,8 @@ const UI_CUADRE = (() => {
 
         ${esConteoCiego ? '' : `
         <div class="card" style="margin-bottom:1rem;padding:.875rem;border-left:4px solid var(--brand)">
-          <div style="font-weight:700;font-size:.9rem;margin-bottom:.5rem">Comprobantes de clientes (préstamo / recuperación)</div>
+          <div style="font-weight:700;font-size:.9rem;margin-bottom:.5rem">Préstamos registrados por el auxiliar en ruta</div>
           ${compHtml}
-          <div style="margin-top:.5rem;padding:.5rem .75rem;background:var(--success-light);border-radius:var(--radius-sm);font-size:.82rem;font-weight:700;color:#166534">
-            Recuperaciones del cliente: ${comprobantes.filter(c=>c.tipo_movimiento==='recuperacion').reduce((s,c)=>s+c.cantidad,0)} canastillas
-          </div>
-          ${clientesEnRuta.length ? `
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.5rem">
-            <select id="comp-cliente" class="form-control form-control-sm" style="grid-column:1 / -1">
-              <option value="">Seleccionar cliente...</option>
-              ${clientesEnRuta.map(c => `<option value="${c.id}">${UI.escapeHtml((c.codigo ? c.codigo + ' · ' : '') + c.nombre)}</option>`).join('')}
-            </select>
-            <select id="comp-mov" class="form-control form-control-sm">
-              <option value="prestamo">Préstamo (carga al cliente)</option>
-              <option value="recuperacion">Recuperación (abona cliente)</option>
-            </select>
-            <select id="comp-tipo" class="form-control form-control-sm">
-              ${tipos.filter(t => t.id !== 'mediana').map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
-            </select>
-            <input id="comp-cant" class="form-control form-control-sm" type="number" inputmode="numeric" min="1" placeholder="Cantidad" />
-            <label class="btn btn-secondary btn-sm" style="margin:0;text-align:center;cursor:pointer">
-              📷 <span id="comp-foto-lbl">Seleccionar foto *</span>
-              <input id="comp-foto" type="file" accept="image/*" capture="environment" class="hidden" />
-            </label>
-            <button type="button" id="btn-agregar-comp" class="btn btn-primary btn-sm" style="grid-column:1 / -1">+ Agregar comprobante</button>
-          </div>` : `<p class="text-muted text-sm" style="margin:0">Sin clientes en la ruta activa.</p>`}
         </div>`}
 
         ${cardsHtml}
@@ -251,54 +262,11 @@ const UI_CUADRE = (() => {
         </div>`;
     }, null);
 
-    // Bindear cálculo en tiempo real y comprobantes
+    // Bindear cálculo en tiempo real
     setTimeout(() => {
       if (!esConteoCiego) _bindCuadreCalculo(tipos, valorMap);
-      document.getElementById('comp-foto')?.addEventListener('change', e => {
-        const f = e.target.files?.[0];
-        const lbl = document.getElementById('comp-foto-lbl');
-        if (lbl) lbl.textContent = f ? 'Foto lista ✓' : 'Seleccionar foto *';
-      });
-      document.getElementById('btn-agregar-comp')?.addEventListener('click', async () => {
-        const clienteId = document.getElementById('comp-cliente')?.value;
-        const mov       = document.getElementById('comp-mov')?.value || 'prestamo';
-        const tipoId    = document.getElementById('comp-tipo')?.value;
-        const cant      = parseInt(document.getElementById('comp-cant')?.value || '0', 10);
-        const fotoFile  = document.getElementById('comp-foto')?.files?.[0] || null;
-
-        if (!clienteId)         { UI.toast('Selecciona un cliente', 'error'); return; }
-        if (!cant || cant <= 0) { UI.toast('Ingresa una cantidad válida', 'error'); return; }
-        if (!fotoFile)          { UI.toast('La foto del comprobante es obligatoria', 'error'); return; }
-
-        UI.setLoading(true);
-        try {
-          const fotoUrl = fotoFile ? await _comprimirImagen(fotoFile) : null;
-          const comp = await DB_CARGUE.agregarComprobante({
-            despacho_id:     despachoId,
-            cliente_id:      clienteId,
-            tipo_movimiento: mov,
-            tipo_id:         tipoId,
-            cantidad:        cant,
-            foto_url:        fotoUrl,
-          });
-          await DB_CARGUE.agregarKardex({
-            cliente_id:      clienteId,
-            tipo_id:         tipoId,
-            tipo_movimiento: mov,
-            cantidad:        cant,
-            notas:           mov === 'prestamo' ? 'Préstamo en ruta (cuadre)' : 'Recuperación en ruta (cuadre)',
-            comprobante_id:  comp?.id || null,
-            despacho_id:     despachoId,
-          });
-          UI.toast('Comprobante registrado en inventario del cliente', 'success');
-          await abrirCuadre(despachoId);
-        } catch (err) {
-          UI.toast('Error al registrar comprobante: ' + err.message, 'error');
-          UI.setLoading(false);
-        }
-      });
       document.getElementById('btn-cuadre-confirmar')?.addEventListener('click', async () => {
-        await _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap, auxObjMap);
+        await _confirmarCuadre(despacho, tipos, salio, prestamos, recuperaciones, valorMap, auxMap, auxObjMap);
       });
     }, 150);
   }
@@ -341,7 +309,7 @@ const UI_CUADRE = (() => {
     actualizarTotal();
   }
 
-  async function _confirmarCuadre(despacho, tipos, salio, prestamos, valorMap, auxMap, auxObjMap = {}) {
+  async function _confirmarCuadre(despacho, tipos, salio, prestamos, recuperaciones, valorMap, auxMap, auxObjMap = {}) {
     const auxReciboId = AUTH.getCurrentUserId();
     const observacion = document.getElementById('cuadre-observacion')?.value.trim();
 
@@ -351,13 +319,14 @@ const UI_CUADRE = (() => {
     const filas = tipos.map(t => {
       const regEl = document.querySelector(`.cuadre-regreso[data-tipo="${t.id}"]`);
       const danEl = document.querySelector(`.cuadre-danadas[data-tipo="${t.id}"]`);
-      const s       = salio[t.id] || 0;
-      const p       = prestamos[t.id] || 0;
-      const esp     = s - p;
+      const s       = salio[t.id]          || 0;
+      const p       = prestamos[t.id]      || 0;
+      const rec     = recuperaciones[t.id] || 0;
+      const esp     = s - p + rec;
       const regreso = parseInt(regEl?.value || '0', 10);
       const danadas = parseInt(danEl?.value || '0', 10);
       const faltante = Math.max(0, esp - regreso - danadas);
-      return { tipo_id: t.id, salio: s, prestamos: p, esperado: esp, regreso_bueno: regreso, danadas, recuperadas: 0, faltante };
+      return { tipo_id: t.id, salio: s, prestamos: p, recuperadas: rec, esperado: esp, regreso_bueno: regreso, danadas, faltante };
     });
 
     const hayFaltante = filas.some(f => f.faltante > 0);

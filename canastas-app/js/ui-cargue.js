@@ -116,6 +116,8 @@ const UI_CARGUE = (() => {
 
   async function abrirFormularioCargue() {
     UI.setLoading(true);
+    // Forzar datos frescos al abrir — evita ver vehículos/auxiliares desactualizados en uso simultáneo
+    DB.invalidarVehiculos();
     let vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos;
     try {
       const hoy = new Date().toISOString().split('T')[0];

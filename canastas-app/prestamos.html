@@ -265,8 +265,8 @@
       </div>
 
       <div class="form-group">
-        <label class="label" for="inp-foto">5. Foto comprobante <span style="font-weight:400;color:var(--gray-500)">(opcional)</span></label>
-        <input id="inp-foto" class="input" type="file" accept="image/*" capture="environment" style="font-size:.85rem;padding:.55rem" />
+        <label class="label" for="inp-foto">5. Foto comprobante <span style="color:var(--danger)">*</span></label>
+        <input id="inp-foto" class="input" type="file" accept="image/*" capture="environment" style="font-size:.85rem;padding:.55rem" required />
       </div>
 
       <button id="btn-guardar" type="button" class="btn-primary">✓ Guardar registro</button>
@@ -298,7 +298,6 @@
   let _clienteSel = null;
   let _movSel     = 'prestamo';
   let _tipoSel    = '';
-  let _verTodos   = false;
   let _toastTimer = null;
 
   async function api(method, path, body = null) {
@@ -429,7 +428,6 @@
         }
       });
       _zonasRuta = [...zonasSet];
-      _verTodos = false;
 
       const placasUnicas = [...new Set(_despachos.map(d => (d.vehiculo_placa && d.vehiculo_placa !== 'N/A') ? d.vehiculo_placa : 'Sin vehículo'))];
       const placa = placasUnicas.join(' · ');
@@ -487,7 +485,7 @@
   function renderClientesLista(filtro = '') {
     const listEl = document.getElementById('cli-list');
     const q = norm(filtro);
-    const base = (!_verTodos && _zonasRuta.length)
+    const base = _zonasRuta.length
       ? _clientes.filter(c => _zonaCoincide(c.zona, _zonasRuta))
       : _clientes;
 
@@ -496,19 +494,14 @@
       : base.slice(0, 40);
 
     if (!items.length) {
-      const msgZona = (!_verTodos && _zonasRuta.length)
+      const msgZona = (_zonasRuta.length)
         ? `No hay clientes en tu zona (${esc(_zonasRuta.join(', '))})`
         : 'No se encontraron clientes';
       listEl.innerHTML = `
         <div style="padding:.85rem;text-align:center;color:var(--gray-500);font-size:.85rem">
           <div>${msgZona}</div>
-          ${!_verTodos && _zonasRuta.length ? `<button type="button" id="btn-ver-todos-cli" class="btn-secondary" style="margin-top:.5rem;font-size:.78rem">Ver todos los clientes</button>` : ''}
         </div>`;
       listEl.classList.remove('hidden');
-      document.getElementById('btn-ver-todos-cli')?.addEventListener('click', () => {
-        _verTodos = true;
-        renderClientesLista(document.getElementById('inp-cli-search').value);
-      });
       return;
     }
 
@@ -615,14 +608,15 @@
     if (!_tipoSel) { toast('Selecciona el tipo de canastilla', 'err'); return; }
     const cant = parseInt(document.getElementById('inp-qty').value || '0', 10);
     if (!cant || cant < 1) { toast('Ingresa una cantidad válida', 'err'); return; }
+    const fotoFile = document.getElementById('inp-foto').files?.[0] || null;
+    if (!fotoFile) { toast('La foto del comprobante es obligatoria', 'err'); return; }
 
     const btn = document.getElementById('btn-guardar');
     btn.disabled = true;
     btn.textContent = 'Guardando...';
 
     try {
-      const fotoFile = document.getElementById('inp-foto').files?.[0] || null;
-      const fotoUrl  = fotoFile ? await comprimirImagen(fotoFile) : null;
+      const fotoUrl = await comprimirImagen(fotoFile);
 
       // Resolver el despacho correspondiente a la zona del cliente (si tiene varios cargues en ruta)
       let despachoId = _despacho.id;
