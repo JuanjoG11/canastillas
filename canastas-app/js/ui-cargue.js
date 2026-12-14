@@ -240,11 +240,9 @@ const UI_CARGUE = (() => {
         const cantLib = parseInt(cb.dataset.cantidad, 10) || 0;
         const aj      = ajustes[id] || {};
         const red     = Math.max(0, parseInt(aj.reduccion    || '0', 10) || 0);
-        const bajas   = Math.max(0, parseInt(aj.bajas        || '0', 10) || 0);
-        const neg     = Math.max(0, parseInt(aj.neg_leche    || '0', 10) || 0);
         const trans   = Math.max(0, parseInt(aj.transitorios || '0', 10) || 0);
-        // reduccion resta, el resto suma
-        const cantFin = cantLib - red + neg + bajas + trans;
+        // reduccion resta, transitorios suma
+        const cantFin = cantLib - red + trans;
 
         if (cantFin < 0) {
           UI.toast(`Los ajustes en la zona ${cb.dataset.zona} superan lo liberado (${cantLib})`, 'error');
@@ -305,7 +303,6 @@ const UI_CARGUE = (() => {
             });
           }
         } else {
-          // Sin separación de color — guardar normal
           zonas.push({
             programacionId:        id,
             zona:                  cb.dataset.zona,
@@ -313,8 +310,8 @@ const UI_CARGUE = (() => {
             cantidad:              cantFin,
             cantidad_liberada:     cantLib,
             cantidad_reduccion:    red,
-            cantidad_bajas:        bajas,
-            cantidad_neg_leche:    neg,
+            cantidad_bajas:        0,
+            cantidad_neg_leche:    0,
             cantidad_transitorios: trans,
             cantidad_final:        cantFin,
           });
@@ -363,11 +360,9 @@ const UI_CARGUE = (() => {
     });
 
     function _calcFin(cantLib, aj) {
-      // reduccion resta, neg_leche SUMA, bajas suma, transitorios suma
+      // solo reduccion resta, transitorios suma
       return cantLib
         - (aj.reduccion    || 0)
-        + (aj.neg_leche    || 0)
-        + (aj.bajas        || 0)
         + (aj.transitorios || 0);
     }
 
@@ -375,10 +370,7 @@ const UI_CARGUE = (() => {
       const cont = document.getElementById('c-zonas-detalle');
       if (!cont) return;
       const checked = [...document.querySelectorAll('input[name="zonas"]:checked')];
-      if (!checked.length) {
-        cont.innerHTML = '';
-        return;
-      }
+      if (!checked.length) { cont.innerHTML = ''; return; }
 
       cont.innerHTML = `
         <div style="margin-top:.75rem">
@@ -390,19 +382,20 @@ const UI_CARGUE = (() => {
             const zona    = cb.dataset.zona;
             const tipoId  = cb.dataset.tipo;
             const cantLib = parseInt(cb.dataset.cantidad, 10) || 0;
-            const aj      = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+            const aj      = ajustes[id] || { reduccion: 0, transitorios: 0,
                                               pequena_naranja: 0, pequena_negra: 0,
                                               grandes_extra: 0, medianas_extra: 0 };
             const cantFin    = _calcFin(cantLib, aj);
             const tNombre    = tipoMap[tipoId]?.nombre || tipoId;
             const esPeq      = _esPequena(tipoId);
             const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
+            const totalExtra = (aj.grandes_extra   || 0) + (aj.medianas_extra || 0);
 
             return `
               <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:.625rem;background:var(--gray-50,#f8fafc)">
 
                 <!-- Cabecera zona -->
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.25rem;margin-bottom:.6rem">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.25rem;margin-bottom:.65rem">
                   <span style="font-weight:800;font-family:monospace">
                     ${UI.escapeHtml(zona)}
                     <small style="font-family:inherit;font-weight:500;color:var(--gray-500)">· ${UI.escapeHtml(tNombre)}</small>
@@ -416,146 +409,132 @@ const UI_CARGUE = (() => {
                   </span>
                 </div>
 
-                <!-- Ajustes principales: reducción resta / neg.leche suma / bajas suma / transitorios suma -->
-                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-bottom:.6rem">
-                  <div>
-                    <label style="font-size:.72rem;color:var(--danger);display:block;font-weight:700">Reducción (−)</label>
-                    <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="reduccion"
-                      value="${aj.reduccion || ''}" placeholder="0"
-                      style="padding:.35rem .5rem;font-size:.85rem;border-color:#FCA5A5" />
-                  </div>
-                  <div>
-                    <label style="font-size:.72rem;color:var(--success);display:block;font-weight:700">Neg. leche (+)</label>
-                    <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="neg_leche"
-                      value="${aj.neg_leche || ''}" placeholder="0"
-                      style="padding:.35rem .5rem;font-size:.85rem;border-color:#86EFAC" />
-                  </div>
-                  <div>
-                    <label style="font-size:.72rem;color:var(--success);display:block;font-weight:700">Bajas (+)</label>
-                    <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="bajas"
-                      value="${aj.bajas || ''}" placeholder="0"
-                      style="padding:.35rem .5rem;font-size:.85rem;border-color:#86EFAC" />
-                  </div>
-                  <div>
-                    <label style="font-size:.72rem;color:var(--success);display:block;font-weight:700">Transitorios (+)</label>
-                    <input type="number" min="0" class="form-control c-ajuste-num"
-                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="transitorios"
-                      value="${aj.transitorios || ''}" placeholder="0"
-                      style="padding:.35rem .5rem;font-size:.85rem;border-color:#86EFAC" />
-                  </div>
-                </div>
-
-                <!-- Novedades: adicionar grandes y/o medianas a esta zona -->
-                <div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.5rem .65rem;margin-bottom:.6rem">
-                  <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.35rem">
-                    📦 Novedad — agregar otras canastillas a esta zona
-                  </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
-                    <div>
-                      <label style="font-size:.72rem;color:var(--gray-600);display:block;font-weight:700">Grandes extra (+)</label>
-                      <input type="number" min="0" class="form-control c-extra-num"
-                        data-id="${UI.escapeHtml(id)}" data-field="grandes_extra"
-                        value="${aj.grandes_extra || ''}" placeholder="0"
-                        style="padding:.35rem .5rem;font-size:.85rem" />
-                    </div>
-                    <div>
-                      <label style="font-size:.72rem;color:var(--gray-600);display:block;font-weight:700">Medianas extra (+)</label>
-                      <input type="number" min="0" class="form-control c-extra-num"
-                        data-id="${UI.escapeHtml(id)}" data-field="medianas_extra"
-                        value="${aj.medianas_extra || ''}" placeholder="0"
-                        style="padding:.35rem .5rem;font-size:.85rem" />
-                    </div>
-                  </div>
-                </div>
-
                 ${esPeq ? `
-                <!-- Separación por color — OPCIONAL, no bloquea guardar -->
-                <div style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:var(--radius-sm);padding:.5rem .65rem">
-                  <div style="font-size:.72rem;font-weight:800;color:#9A3412;margin-bottom:.35rem">
-                    🟠 Separar por color (opcional — si no se llena se guarda como "Pequeña")
+                <!-- 1. Separación naranja / negra -->
+                <div style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
+                  <div style="font-size:.72rem;font-weight:800;color:#9A3412;margin-bottom:.4rem">
+                    🟠 Naranja y negra <span style="font-weight:500;color:#B45309">(opcional)</span>
                   </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.3rem">
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.35rem">
                     <div>
-                      <label style="font-size:.72rem;color:#C2410C;display:block;font-weight:700">🟠 Naranja</label>
+                      <label style="font-size:.75rem;color:#C2410C;display:block;font-weight:700;margin-bottom:.2rem">🟠 Naranja</label>
                       <input type="number" min="0" class="form-control c-color-num"
                         data-id="${UI.escapeHtml(id)}" data-color="pequena_naranja"
                         value="${aj.pequena_naranja || ''}" placeholder="0"
-                        style="padding:.35rem .5rem;font-size:.95rem;border-color:#FDBA74" />
+                        style="padding:.4rem .5rem;font-size:1rem;border-color:#FDBA74" />
                     </div>
                     <div>
-                      <label style="font-size:.72rem;color:#1C1917;display:block;font-weight:700">⚫ Negra</label>
+                      <label style="font-size:.75rem;color:#1C1917;display:block;font-weight:700;margin-bottom:.2rem">⚫ Negra</label>
                       <input type="number" min="0" class="form-control c-color-num"
                         data-id="${UI.escapeHtml(id)}" data-color="pequena_negra"
                         value="${aj.pequena_negra || ''}" placeholder="0"
-                        style="padding:.35rem .5rem;font-size:.95rem;border-color:#A8A29E" />
+                        style="padding:.4rem .5rem;font-size:1rem;border-color:#A8A29E" />
                     </div>
                   </div>
-                  <div style="font-size:.75rem;color:var(--gray-600)">
-                    Total color: <strong id="c-total-color-${UI.escapeHtml(id)}"
+                  <div style="font-size:.78rem;color:var(--gray-600)">
+                    Total: <strong id="c-total-color-${UI.escapeHtml(id)}"
                       style="color:${totalColor > cantFin ? 'var(--danger)' : totalColor > 0 && totalColor === cantFin ? 'var(--success)' : 'var(--gray-500)'}">
                       ${totalColor}
                     </strong> / ${cantFin}
-                    ${totalColor > cantFin
-                      ? `<span style="color:var(--danger);font-weight:700;margin-left:.4rem">⚠️ supera el total</span>`
-                      : totalColor > 0 && totalColor < cantFin
-                        ? `<span style="color:var(--warning);font-weight:600;margin-left:.4rem">faltan ${cantFin - totalColor}</span>`
-                        : ''}
+                    <span id="c-color-info-${UI.escapeHtml(id)}" style="margin-left:.4rem;font-weight:600;
+                      color:${totalColor > cantFin ? 'var(--danger)' : totalColor > 0 && totalColor < cantFin ? 'var(--warning)' : 'transparent'}">
+                      ${totalColor > cantFin ? '⚠️ supera el total' : totalColor > 0 && totalColor < cantFin ? `faltan ${cantFin - totalColor}` : '—'}
+                    </span>
                   </div>
                 </div>
                 ` : ''}
+
+                <!-- 2. Grande y Mediana -->
+                <div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
+                  <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.4rem">
+                    📦 Grande y Mediana
+                    ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} en total</span>` : ''}
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+                    <div>
+                      <label style="font-size:.75rem;color:var(--gray-700);display:block;font-weight:700;margin-bottom:.2rem">Grande (+)</label>
+                      <input type="number" min="0" class="form-control c-extra-num"
+                        data-id="${UI.escapeHtml(id)}" data-field="grandes_extra"
+                        value="${aj.grandes_extra || ''}" placeholder="0"
+                        style="padding:.4rem .5rem;font-size:1rem" />
+                    </div>
+                    <div>
+                      <label style="font-size:.75rem;color:var(--gray-700);display:block;font-weight:700;margin-bottom:.2rem">Mediana (+)</label>
+                      <input type="number" min="0" class="form-control c-extra-num"
+                        data-id="${UI.escapeHtml(id)}" data-field="medianas_extra"
+                        value="${aj.medianas_extra || ''}" placeholder="0"
+                        style="padding:.4rem .5rem;font-size:1rem" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. Reducción y Transitorios -->
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+                  <div>
+                    <label style="font-size:.75rem;color:var(--danger);display:block;font-weight:700;margin-bottom:.2rem">Reducción (−)</label>
+                    <input type="number" min="0" class="form-control c-ajuste-num"
+                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="reduccion"
+                      value="${aj.reduccion || ''}" placeholder="0"
+                      style="padding:.4rem .5rem;font-size:1rem;border-color:#FCA5A5" />
+                  </div>
+                  <div>
+                    <label style="font-size:.75rem;color:var(--success);display:block;font-weight:700;margin-bottom:.2rem">Transitorios (+)</label>
+                    <input type="number" min="0" class="form-control c-ajuste-num"
+                      data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="transitorios"
+                      value="${aj.transitorios || ''}" placeholder="0"
+                      style="padding:.4rem .5rem;font-size:1rem;border-color:#86EFAC" />
+                  </div>
+                </div>
 
               </div>`;
           }).join('')}
         </div>`;
 
-      // ── Listeners ajustes principales ──
+      // ── Listeners reducción / transitorios ──
       cont.querySelectorAll('.c-ajuste-num').forEach(inp => {
         inp.addEventListener('input', () => {
           const id      = inp.dataset.id;
           const cantLib = parseInt(inp.dataset.lib, 10) || 0;
           const field   = inp.dataset.field;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, transitorios: 0,
                                              pequena_naranja: 0, pequena_negra: 0,
                                              grandes_extra: 0, medianas_extra: 0 };
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
-
           const fin   = _calcFin(cantLib, ajustes[id]);
           const finEl = document.getElementById(`c-final-${id}`);
           if (finEl) {
             finEl.textContent = fin;
             finEl.style.color = fin < 0 ? 'var(--danger)' : 'var(--brand)';
           }
-          // Actualizar el indicador de color si está visible
           _actualizarIndicadorColor(id, fin);
         });
       });
 
-      // ── Listeners extras (grandes/medianas por novedad) ──
+      // ── Listeners grande / mediana extra ──
       cont.querySelectorAll('.c-extra-num').forEach(inp => {
         inp.addEventListener('input', () => {
           const id    = inp.dataset.id;
           const field = inp.dataset.field;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, transitorios: 0,
                                              pequena_naranja: 0, pequena_negra: 0,
                                              grandes_extra: 0, medianas_extra: 0 };
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+          // Actualizar label del total extra
+          const totalExtra = (ajustes[id].grandes_extra || 0) + (ajustes[id].medianas_extra || 0);
+          const lbl = inp.closest('div[style*="brand-light"]')?.querySelector('.extra-total-lbl');
+          if (lbl) lbl.textContent = totalExtra > 0 ? `+${totalExtra} en total` : '';
         });
       });
 
-      // ── Listeners separación por color ──
+      // ── Listeners naranja / negra ──
       cont.querySelectorAll('.c-color-num').forEach(inp => {
         inp.addEventListener('input', () => {
           const id    = inp.dataset.id;
           const color = inp.dataset.color;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, transitorios: 0,
                                              pequena_naranja: 0, pequena_negra: 0,
                                              grandes_extra: 0, medianas_extra: 0 };
           ajustes[id][color] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
-
-          // Calcular cantFin actual para ese id
           const cb      = document.querySelector(`input[name="zonas"][value="${CSS.escape(id)}"]`);
           const cantLib = cb ? (parseInt(cb.dataset.cantidad, 10) || 0) : 0;
           const fin     = _calcFin(cantLib, ajustes[id]);
@@ -566,26 +545,25 @@ const UI_CARGUE = (() => {
 
     function _actualizarIndicadorColor(id, cantFin) {
       const totalEl = document.getElementById(`c-total-color-${id}`);
+      const infoEl  = document.getElementById(`c-color-info-${id}`);
       if (!totalEl) return;
       const aj    = ajustes[id] || {};
       const total = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
       totalEl.textContent = total;
       totalEl.style.color = total > cantFin  ? 'var(--danger)'
-                          : total === cantFin && total > 0 ? 'var(--success)'
+                          : total > 0 && total === cantFin ? 'var(--success)'
                           : 'var(--gray-500)';
-      // Actualizar texto auxiliar (el span de advertencia si existe)
-      const warnEl = totalEl.parentElement?.querySelector('span:last-child');
-      if (warnEl && warnEl !== totalEl) {
+      if (infoEl) {
         if (total > cantFin) {
-          warnEl.textContent = '⚠️ supera el total';
-          warnEl.style.color = 'var(--danger)';
-          warnEl.style.display = 'inline';
+          infoEl.textContent = '⚠️ supera el total';
+          infoEl.style.color = 'var(--danger)';
+          infoEl.style.visibility = 'visible';
         } else if (total > 0 && total < cantFin) {
-          warnEl.textContent = `faltan ${cantFin - total}`;
-          warnEl.style.color = 'var(--warning)';
-          warnEl.style.display = 'inline';
+          infoEl.textContent = `faltan ${cantFin - total}`;
+          infoEl.style.color = 'var(--warning)';
+          infoEl.style.visibility = 'visible';
         } else {
-          warnEl.style.display = 'none';
+          infoEl.style.visibility = 'hidden';
         }
       }
     }

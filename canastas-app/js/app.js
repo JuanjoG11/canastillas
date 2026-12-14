@@ -881,9 +881,7 @@ const APP = (() => {
 
   function _bindDrawer() {
     document.getElementById('drawer-close')?.addEventListener('click', closeDrawer);
-    document.getElementById('drawer-overlay')?.addEventListener('click', e => {
-      if (e.target === document.getElementById('drawer-overlay')) closeDrawer();
-    });
+    // No cerrar al tocar el fondo — el usuario toca por fuera sin querer en tablet
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
   }
 

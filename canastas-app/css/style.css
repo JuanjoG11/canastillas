@@ -756,15 +756,15 @@ hr.divider { border: none; border-top: 2px solid var(--border); margin: 1.25rem 
 #drawer-panel {
   position: relative;
   width: 100%;
-  max-width: 520px;          /* cozy on tablet */
+  max-width: 720px;          /* mÃ¡s ancho en tablet */
   background: var(--white);
   display: flex; flex-direction: column;
   box-shadow: -8px 0 48px rgba(0,0,0,.18);
   height: 100%;
   animation: drawerIn .22s cubic-bezier(.4,0,.2,1);
 }
-/* On small phones: full width */
-@media (max-width: 540px) { #drawer-panel { max-width: 100%; } }
+/* En pantallas menores a 740px ocupa todo el ancho */
+@media (max-width: 740px) { #drawer-panel { max-width: 100%; } }
 
 @keyframes drawerIn {
   from { transform: translateX(100%); }
@@ -1131,7 +1131,7 @@ hr.divider { border: none; border-top: 2px solid var(--border); margin: 1.25rem 
 .zona-stock-val   { font-size: 1.5rem; font-weight: 900; line-height: 1; }
 
 /* ---------------------------------------------------------------------------
-   Módulo: Conteo Arrume
+   Mï¿½dulo: Conteo Arrume
    --------------------------------------------------------------------------- */
 
 /* -- Tabla principal --------------------------------------------------------- */
@@ -1276,7 +1276,7 @@ hr.divider { border: none; border-top: 2px solid var(--border); margin: 1.25rem 
   line-height: 1;
 }
 
-/* -- Columna de facturación (solo lectura) ----------------------------------- */
+/* -- Columna de facturaciï¿½n (solo lectura) ----------------------------------- */
 .arr-fact {
   background: var(--gray-50);
 }
