@@ -146,8 +146,19 @@ const UI_CUADRE = (() => {
     const placaTxt = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? ` · ${despacho.vehiculo_placa}` : '';
     const esConteoCiego = !AUTH.tieneAlgunRol('administrador', 'jefe_logistico');
 
+    // Filtrar tipos: solo los que realmente salieron en este despacho.
+    // Si salieron pequena_naranja o pequena_negra, ocultar 'pequena' genérica
+    // para no confundir al aux de recibo.
+    const tiposSalieron = new Set(Object.keys(salio).filter(tid => salio[tid] > 0));
+    const hayColorPequena = tiposSalieron.has('pequena_naranja') || tiposSalieron.has('pequena_negra');
+    const tiposCuadre = tipos.filter(t => {
+      if (!tiposSalieron.has(t.id)) return false;          // no salió en este despacho
+      if (t.id === 'pequena' && hayColorPequena) return false; // ya están separadas por color
+      return true;
+    });
+
     UI.openDrawer(`Cuadre · ${_abrev(nombreAuxEntrega)}`, () => {
-      const cardsHtml = tipos.map(t => {
+      const cardsHtml = tiposCuadre.map(t => {
         const s   = salio[t.id]         || 0;
         const p   = prestamos[t.id]     || 0;
         const rec = recuperaciones[t.id] || 0;
@@ -264,9 +275,9 @@ const UI_CUADRE = (() => {
 
     // Bindear cálculo en tiempo real
     setTimeout(() => {
-      if (!esConteoCiego) _bindCuadreCalculo(tipos, valorMap);
+      if (!esConteoCiego) _bindCuadreCalculo(tiposCuadre, valorMap);
       document.getElementById('btn-cuadre-confirmar')?.addEventListener('click', async () => {
-        await _confirmarCuadre(despacho, tipos, salio, prestamos, recuperaciones, valorMap, auxMap, auxObjMap);
+        await _confirmarCuadre(despacho, tiposCuadre, salio, prestamos, recuperaciones, valorMap, auxMap, auxObjMap);
       });
     }, 150);
   }

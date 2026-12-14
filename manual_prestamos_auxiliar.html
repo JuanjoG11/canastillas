@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Manual Préstamos · Auxiliares TYM</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+
+    @page { size: letter portrait; margin: 12mm 14mm; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      background: #fff; color: #1e293b;
+      font-size: 9.5pt; line-height: 1.5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* ── BANDA TOP ── */
+    .top {
+      background: linear-gradient(135deg, #0a2f5a, #1a6bb5);
+      border-radius: 8px; padding: 11px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .top-left { display: flex; align-items: center; gap: 10px; }
+    .top-icon { width: 38px; height: 38px; background: rgba(255,255,255,.18); border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+    .top-empresa strong { font-size: 10pt; color: #fff; display: block; }
+    .top-empresa span   { font-size: 7.5pt; color: rgba(255,255,255,.65); }
+    .top-right { text-align: right; color: #fff; }
+    .top-right .num { font-size: 10pt; font-weight: 900; }
+    .top-right .fch { font-size: 7.5pt; opacity: .7; margin-top: 1px; }
+
+    /* ── TÍTULO ── */
+    .titulo { text-align: center; margin-bottom: 10px; }
+    .titulo h1 { font-size: 14pt; font-weight: 900; color: #0a2f5a; }
+    .titulo p  { font-size: 8.5pt; color: #64748b; margin-top: 3px; }
+    .divider { display: flex; align-items: center; gap: 8px; margin: 5px 0 12px; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1.5px; background: linear-gradient(to right, transparent, #0F4C81, transparent); }
+
+    /* ── STEPS ── */
+    .steps { display: flex; flex-direction: column; gap: 10px; }
+    .step {
+      display: flex; gap: 12px; align-items: flex-start;
+      background: #f8fafc; border: 1.5px solid #e2e8f0;
+      border-radius: 9px; padding: 10px 12px;
+    }
+    .step-num {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #0F4C81; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11pt; font-weight: 900; flex-shrink: 0;
+    }
+    .step-body { flex: 1; }
+    .step-title { font-size: 10pt; font-weight: 800; color: #0a2f5a; margin-bottom: 3px; }
+    .step-desc  { font-size: 8.8pt; color: #475569; line-height: 1.55; }
+    .step-desc strong { color: #0F4C81; }
+
+    /* Pantalla mockup */
+    .mock {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #0F4C81; color: #fff;
+      border-radius: 6px; padding: 3px 9px;
+      font-size: 8pt; font-weight: 700;
+      margin: 3px 0;
+    }
+    .mock-warn {
+      background: #C97A00;
+    }
+    .mock-ok {
+      background: #0E9E5B;
+    }
+
+    /* ── ALERTA ── */
+    .alerta {
+      background: #FFF7ED; border: 1.5px solid #FDBA74;
+      border-left: 4px solid #C97A00;
+      border-radius: 7px; padding: 8px 12px;
+      font-size: 8.8pt; color: #92400E; margin-top: 10px;
+    }
+    .alerta strong { color: #C97A00; }
+
+    .info {
+      background: #EFF6FF; border: 1.5px solid #BFDBFE;
+      border-left: 4px solid #0F4C81;
+      border-radius: 7px; padding: 8px 12px;
+      font-size: 8.8pt; color: #1e3a5f; margin-top: 10px;
+    }
+    .info strong { color: #0F4C81; }
+
+    /* ── PIE ── */
+    .pie {
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid #e2e8f0; margin-top: 12px; padding-top: 5px;
+      font-size: 7pt; color: #94a3b8;
+    }
+    .pie-badge { background: #0F4C81; color: #fff; font-size: 6pt; font-weight: 800; padding: 2px 6px; border-radius: 20px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+
+  <!-- BANDA TOP -->
+  <div class="top">
+    <div class="top-left">
+      <div class="top-icon">📱</div>
+      <div class="top-empresa">
+        <strong>Tiendas y Marcas del Eje Cafetero S.A.S.</strong>
+        <span>NIT 900.973.932-9 · Dosquebradas, Risaralda</span>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="num">Manual · Préstamos en Ruta</div>
+      <div class="fch" id="fecha-hdr"></div>
+    </div>
+  </div>
+
+  <!-- TÍTULO -->
+  <div class="titulo">
+    <h1>¿Cómo registrar un préstamo o recuperación?</h1>
+    <p>Guía rápida para auxiliares de entrega · App Canastillas TYM</p>
+  </div>
+  <div class="divider"><span>🧺</span></div>
+
+  <!-- PASOS -->
+  <div class="steps">
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-title">Abre la app en el celular</div>
+        <div class="step-desc">
+          El despachador te da la dirección de la app o ya la tienes guardada.
+          Verás una pantalla azul que dice <strong>"Préstamos en Ruta"</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-title">Ingresa tu cédula</div>
+        <div class="step-desc">
+          Escribe tu número de cédula y toca <span class="mock">Ingresar</span>.<br>
+          Si dice "Cédula no encontrada", avisa al despachador para que te activen.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-title">Verifica que tu ruta esté activa</div>
+        <div class="step-desc">
+          Arriba aparece el vehículo y las zonas asignadas con el total de canastillas que llevas.
+          Si dice <strong>"Sin despacho en ruta activo"</strong>, el despacho aún no fue registrado —
+          avisa al despachador.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <div class="step-title">Selecciona el cliente</div>
+        <div class="step-desc">
+          En el campo <strong>Cliente</strong> escribe el nombre o código del punto de venta.
+          Aparece la lista — toca el nombre correcto y queda seleccionado en azul.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <div class="step-title">Elige el tipo de movimiento</div>
+        <div class="step-desc">
+          <span class="mock mock-warn">📤 Préstamo</span> — cuando dejas canastillas al cliente.<br>
+          <span class="mock mock-ok">📥 Recuperación</span> — cuando recoges canastillas que el cliente tenía.<br>
+          Toca el botón que corresponde.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-body">
+        <div class="step-title">Selecciona el tipo de canastilla</div>
+        <div class="step-desc">
+          Toca el tipo que corresponde: <strong>Grande, Mediana, Pequeña Naranja, Pequeña Negra</strong> o <strong>Carreta</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">7</div>
+      <div class="step-body">
+        <div class="step-title">Ingresa la cantidad</div>
+        <div class="step-desc">
+          Usa los botones <strong>+</strong> y <strong>−</strong> o escribe directamente el número.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">8</div>
+      <div class="step-body">
+        <div class="step-title">Toma la foto del comprobante</div>
+        <div class="step-desc">
+          Toca el campo de foto y captura el soporte firmado por el cliente.
+          <strong>Es obligatoria</strong> — sin foto no se puede guardar.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">9</div>
+      <div class="step-body">
+        <div class="step-title">Guarda el registro</div>
+        <div class="step-desc">
+          Toca <span class="mock">✓ Guardar registro</span>. Aparece el mensaje <strong>"Registro guardado"</strong>
+          y en la lista de abajo queda el movimiento con la hora.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ALERTAS -->
+  <div class="alerta" style="margin-top:12px">
+    ⚠️ <strong>Importante:</strong> Todo préstamo que registres en la app descuenta del total esperado
+    al cuadre. Si al regresar no traes las canastillas y no hay un préstamo registrado con foto,
+    se genera un <strong>descuento por nómina</strong>.
+  </div>
+
+  <div class="info" style="margin-top:8px">
+    💡 <strong>¿Olvidaste registrar algo?</strong> Avisa al auxiliar de recibo antes de cerrar el cuadre.
+    No se puede modificar después de cerrado.
+  </div>
+
+  <!-- PIE -->
+  <div class="pie">
+    <span>Tiendas y Marcas del Eje Cafetero S.A.S. · NIT 900.973.932-9 · Control de Canastillas TYM</span>
+    <span><span class="pie-badge">Manual interno</span></span>
+  </div>
+
+  <script>
+    const h = new Date();
+    const dd = String(h.getDate()).padStart(2,'0');
+    const mm = String(h.getMonth()+1).padStart(2,'0');
+    document.getElementById('fecha-hdr').textContent = `${dd}/${mm}/${h.getFullYear()}`;
+  </script>
+
+</body>
+</html>
