@@ -599,9 +599,11 @@ const UI_CUADRE = (() => {
       .filter(f => (f.faltante || 0) > 0)
       .map(f => {
         const cant = f.faltante;
-        const base = f.tipo_id === 'grande'  ? 'grande'
-                   : f.tipo_id === 'mediana' ? 'mediana'
-                   : f.tipo_id === 'pequena' ? 'pequeña'
+        const base = f.tipo_id === 'grande'          ? 'grande'
+                   : f.tipo_id === 'mediana'         ? 'mediana'
+                   : f.tipo_id === 'pequena'         ? 'pequeña'
+                   : f.tipo_id === 'pequena_naranja' ? 'pequeña naranja'
+                   : f.tipo_id === 'pequena_negra'   ? 'pequeña negra'
                    : (tipoMap[f.tipo_id]?.nombre || f.tipo_id);
         const label = cant === 1 ? base : (base.endsWith('s') ? base : base + 's');
         const danadas = f.danadas > 0 ? ` (${f.danadas} dañada${f.danadas === 1 ? '' : 's'})` : '';

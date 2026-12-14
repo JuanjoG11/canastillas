@@ -5,7 +5,19 @@
 
 const UI_CARGUE = (() => {
 
-  const TIPOS = { grande: 'Grande', mediana: 'Mediana', pequena: 'Pequeña' };
+  const TIPOS = {
+    grande:          'Grande',
+    mediana:         'Mediana',
+    pequena:         'Pequeña',
+    pequena_naranja: 'Pequeña Naranja',
+    pequena_negra:   'Pequeña Negra',
+  };
+
+  /** Devuelve true si el tipo_id corresponde a canastillas pequeñas
+   *  que se deben dividir en naranja / negro al despachar. */
+  function _esPequena(tipoId) {
+    return tipoId === 'pequena' || tipoId === 'pequena_naranja' || tipoId === 'pequena_negra';
+  }
 
   // ═══════════════════════════════════════════════════════
   // RENDER PRINCIPAL
@@ -238,18 +250,55 @@ const UI_CARGUE = (() => {
           return;
         }
 
-        zonas.push({
-          programacionId:        id,
-          zona:                  cb.dataset.zona,
-          tipo_id:               tipoId,
-          cantidad:              cantFin,
-          cantidad_liberada:     cantLib,
-          cantidad_reduccion:    red,
-          cantidad_bajas:        bajas,
-          cantidad_neg_leche:    neg,
-          cantidad_transitorios: trans,
-          cantidad_final:        cantFin,
-        });
+        // Si es pequeña con separación de color, generar una entrada por color
+        if (_esPequena(tipoId) && ((aj.pequena_naranja || 0) + (aj.pequena_negra || 0)) > 0) {
+          const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
+          if (totalColor !== cantFin) {
+            UI.toast(`En la zona ${cb.dataset.zona} el total naranja+negra (${totalColor}) debe ser igual al total final (${cantFin})`, 'error');
+            return;
+          }
+          if ((aj.pequena_naranja || 0) > 0) {
+            zonas.push({
+              programacionId:        id,
+              zona:                  cb.dataset.zona,
+              tipo_id:               'pequena_naranja',
+              cantidad:              aj.pequena_naranja,
+              cantidad_liberada:     aj.pequena_naranja,
+              cantidad_reduccion:    0,
+              cantidad_bajas:        0,
+              cantidad_neg_leche:    0,
+              cantidad_transitorios: 0,
+              cantidad_final:        aj.pequena_naranja,
+            });
+          }
+          if ((aj.pequena_negra || 0) > 0) {
+            zonas.push({
+              programacionId:        id,
+              zona:                  cb.dataset.zona,
+              tipo_id:               'pequena_negra',
+              cantidad:              aj.pequena_negra,
+              cantidad_liberada:     aj.pequena_negra,
+              cantidad_reduccion:    0,
+              cantidad_bajas:        0,
+              cantidad_neg_leche:    0,
+              cantidad_transitorios: 0,
+              cantidad_final:        aj.pequena_negra,
+            });
+          }
+        } else {
+          zonas.push({
+            programacionId:        id,
+            zona:                  cb.dataset.zona,
+            tipo_id:               tipoId,
+            cantidad:              cantFin,
+            cantidad_liberada:     cantLib,
+            cantidad_reduccion:    red,
+            cantidad_bajas:        bajas,
+            cantidad_neg_leche:    neg,
+            cantidad_transitorios: trans,
+            cantidad_final:        cantFin,
+          });
+        }
       }
 
       await _procesarCargue({
@@ -280,9 +329,12 @@ const UI_CARGUE = (() => {
             const zona     = cb.dataset.zona;
             const tipoId   = cb.dataset.tipo;
             const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
-            const aj       = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0 };
+            const aj       = ajustes[id] || { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+                                               pequena_naranja: 0, pequena_negra: 0 };
             const cantFin  = cantLib - (aj.reduccion || 0) + (aj.bajas || 0) - (aj.neg_leche || 0) + (aj.transitorios || 0);
             const tNombre  = tipoMap[tipoId]?.nombre || tipoId;
+            const esPeq    = _esPequena(tipoId);
+            const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
 
             return `
               <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:.625rem;background:var(--gray-50,#f8fafc)">
@@ -293,6 +345,41 @@ const UI_CARGUE = (() => {
                     <strong id="c-final-${UI.escapeHtml(id)}" style="color:${cantFin < 0 ? 'var(--danger)' : 'var(--brand)'}">${cantFin}</strong>
                   </span>
                 </div>
+
+                ${esPeq ? `
+                <!-- ── Separación por color para pequeñas ── -->
+                <div style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:var(--radius-sm);padding:.625rem .75rem;margin-bottom:.625rem">
+                  <div style="font-size:.75rem;font-weight:800;color:#9A3412;margin-bottom:.4rem">
+                    🟠 Separar por color (el total debe sumar ${cantLib})
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.35rem">
+                    <div>
+                      <label style="font-size:.72rem;color:#C2410C;display:block;font-weight:700">🟠 Naranja</label>
+                      <input type="number" min="0" max="${cantLib}" class="form-control c-color-num"
+                        data-id="${UI.escapeHtml(id)}" data-color="pequena_naranja"
+                        value="${aj.pequena_naranja || ''}"
+                        style="padding:.35rem .5rem;font-size:.95rem;border-color:#FDBA74" />
+                    </div>
+                    <div>
+                      <label style="font-size:.72rem;color:#1C1917;display:block;font-weight:700">⚫ Negra</label>
+                      <input type="number" min="0" max="${cantLib}" class="form-control c-color-num"
+                        data-id="${UI.escapeHtml(id)}" data-color="pequena_negra"
+                        value="${aj.pequena_negra || ''}"
+                        style="padding:.35rem .5rem;font-size:.95rem;border-color:#A8A29E" />
+                    </div>
+                  </div>
+                  <div style="font-size:.78rem;color:var(--gray-600)">
+                    Total color: <strong id="c-total-color-${UI.escapeHtml(id)}"
+                      style="color:${totalColor === cantLib ? 'var(--success)' : totalColor > cantLib ? 'var(--danger)' : 'var(--gray-700)'}">
+                      ${totalColor}
+                    </strong> / ${cantLib}
+                    <span id="c-color-warn-${UI.escapeHtml(id)}" style="color:var(--warning);margin-left:.5rem;font-weight:700;display:${totalColor > 0 && totalColor !== cantLib ? 'inline' : 'none'}">
+                      ⚠️ No suma ${cantLib}
+                    </span>
+                  </div>
+                </div>
+                ` : ''}
+
                 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem">
                   <div>
                     <label style="font-size:.72rem;color:var(--gray-600);display:block">Reducción</label>
@@ -323,12 +410,14 @@ const UI_CARGUE = (() => {
           }).join('')}
         </div>`;
 
+      // ── Listener ajustes normales ──
       cont.querySelectorAll('.c-ajuste-num').forEach(inp => {
         inp.addEventListener('input', () => {
           const id       = inp.dataset.id;
           const cantLib  = parseInt(inp.dataset.lib, 10) || 0;
           const field    = inp.dataset.field;
-          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0 };
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+                                             pequena_naranja: 0, pequena_negra: 0 };
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
 
           const aj = ajustes[id];
@@ -337,6 +426,34 @@ const UI_CARGUE = (() => {
           if (finEl) {
             finEl.textContent = fin;
             finEl.style.color = fin < 0 ? 'var(--danger)' : 'var(--brand)';
+          }
+        });
+      });
+
+      // ── Listener separación por color ──
+      cont.querySelectorAll('.c-color-num').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const id    = inp.dataset.id;
+          const color = inp.dataset.color; // 'pequena_naranja' | 'pequena_negra'
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, bajas: 0, neg_leche: 0, transitorios: 0,
+                                             pequena_naranja: 0, pequena_negra: 0 };
+          ajustes[id][color] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+
+          // Leer cantLib del hermano c-ajuste-num o del cb original
+          const cb = document.querySelector(`input[name="zonas"][value="${CSS.escape(id)}"]`);
+          const cantLib = cb ? (parseInt(cb.dataset.cantidad, 10) || 0) : 0;
+          const total   = (ajustes[id].pequena_naranja || 0) + (ajustes[id].pequena_negra || 0);
+
+          const totalEl = document.getElementById(`c-total-color-${id}`);
+          const warnEl  = document.getElementById(`c-color-warn-${id}`);
+          if (totalEl) {
+            totalEl.textContent = total;
+            totalEl.style.color = total === cantLib ? 'var(--success)'
+                                : total  > cantLib ? 'var(--danger)'
+                                : 'var(--gray-700)';
+          }
+          if (warnEl) {
+            warnEl.style.display = total > 0 && total !== cantLib ? 'inline' : 'none';
           }
         });
       });
@@ -447,6 +564,7 @@ const UI_CARGUE = (() => {
       });
 
       // Crear detalle por zona
+      const progIdsActualizados = new Set();
       for (const z of zonas) {
         await DB_CARGUE.agregarDetalleDespacho({
           despacho_id:        despacho.id,
@@ -459,7 +577,12 @@ const UI_CARGUE = (() => {
           cantidad_neg_leche: z.cantidad_neg_leche ?? 0,
           cantidad_final:     z.cantidad_final     ?? z.cantidad,
         });
-        await DB_PROG.actualizarEstadoZona(z.programacionId, 'cargada');
+        // Solo actualizar el estado una vez por programacion_id
+        // (una zona pequeña genera 2 entradas cuando se separa por color)
+        if (!progIdsActualizados.has(z.programacionId)) {
+          await DB_PROG.actualizarEstadoZona(z.programacionId, 'cargada');
+          progIdsActualizados.add(z.programacionId);
+        }
       }
 
       // Solicitar firma del auxiliar
@@ -483,12 +606,20 @@ const UI_CARGUE = (() => {
       totales[z.tipo_id] = (totales[z.tipo_id] || 0) + z.cantidad;
     });
 
-    const zonasCodigos = zonas.map(z => z.zona).join(', ');
+    // Resumen legible para el contexto de la firma
+    const partesTotales = Object.entries(totales).map(([tid, cant]) => {
+      const nombre = tipoMap[tid]?.nombre || TIPOS[tid] || tid;
+      return `${cant} ${nombre}`;
+    });
+
+    const zonasCodigos = [...new Set(zonas.map(z => z.zona))].join(', ');
     const fecha = new Date().toLocaleDateString('es-CO');
     const hora  = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    const resumenFirma = partesTotales.length
+      ? `Cargue · ${zonasCodigos} · ${partesTotales.join(', ')} · ${fecha} ${hora}`
+      : `Cargue · ${zonasCodigos} · ${fecha} ${hora}`;
 
-    const firmaAux = await FIRMA.solicitarFirma(nombreAux, 'salida',
-      `Cargue · ${zonasCodigos} · ${fecha} ${hora}`);
+    const firmaAux = await FIRMA.solicitarFirma(nombreAux, 'salida', resumenFirma);
 
     UI.setLoading(true);
     try {
@@ -605,9 +736,11 @@ const UI_CARGUE = (() => {
     UI.setLoading(true);
     try {
       const detalle = await DB_CARGUE.getDespachoDetalle(despachoId);
+      const progIdsRevertidos = new Set();
       for (const d of detalle) {
-        if (d.programacion_id) {
+        if (d.programacion_id && !progIdsRevertidos.has(d.programacion_id)) {
           await DB_PROG.actualizarEstadoZona(d.programacion_id, 'liberada');
+          progIdsRevertidos.add(d.programacion_id);
         }
       }
       await DB_CARGUE.actualizarDespacho(despachoId, { estado: 'anulado' });

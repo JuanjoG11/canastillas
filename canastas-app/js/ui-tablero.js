@@ -21,9 +21,11 @@ const UI_TABLERO = (() => {
     cargada:     'zona-cargada',
   };
   const TIPO_LABEL = {
-    grande:  'Grande · Alpina',
-    mediana: 'Mediana · Alpina',
-    pequena: 'Pequeña · TYM',
+    grande:          'Grande · Alpina',
+    mediana:         'Mediana · Alpina',
+    pequena:         'Pequeña · TYM',
+    pequena_naranja: 'Pequeña Naranja · TYM',
+    pequena_negra:   'Pequeña Negra · TYM',
   };
 
   let _fecha = null;
@@ -174,6 +176,8 @@ const UI_TABLERO = (() => {
               <option value="grande" ${_filtroTipo === 'grande' ? 'selected' : ''}>Grande · Alpina</option>
               <option value="mediana" ${_filtroTipo === 'mediana' ? 'selected' : ''}>Mediana · Alpina</option>
               <option value="pequena" ${_filtroTipo === 'pequena' ? 'selected' : ''}>Pequeña · TYM</option>
+              <option value="pequena_naranja" ${_filtroTipo === 'pequena_naranja' ? 'selected' : ''}>Pequeña Naranja · TYM</option>
+              <option value="pequena_negra" ${_filtroTipo === 'pequena_negra' ? 'selected' : ''}>Pequeña Negra · TYM</option>
             </select>
             <button id="tablero-btn-limpiar" type="button" class="btn btn-secondary btn-sm ${(_filtroTexto || _filtroEstado || _filtroTipo) ? '' : 'hidden'}">
               ✕ Limpiar
@@ -297,7 +301,7 @@ const UI_TABLERO = (() => {
       const tId = z.tipo_id || tipo.id;
       const contado = tId === 'grande'  ? v.conteo_grandes
                     : tId === 'mediana' ? v.conteo_medianas
-                    : v.conteo_pequenas;
+                    : v.conteo_pequenas; // pequena, pequena_naranja, pequena_negra
       const dif = contado - z.cantidad_programada;
       const difHtml = dif === 0
         ? `<span style="color:var(--success);font-weight:700">✓ 0</span>`
