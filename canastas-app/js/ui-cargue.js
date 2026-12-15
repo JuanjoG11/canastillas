@@ -29,10 +29,12 @@ const UI_CARGUE = (() => {
     if (!bodyEl) return;
 
     const puedeCrear = AUTH.tieneAlgunRol('aux_despacho','administrador','jefe_logistico');
-    const btnHeader  = document.getElementById('btn-nuevo-cargue');
+
+    // Botón del header: un solo listener, nunca duplicado
+    const btnHeader = document.getElementById('btn-nuevo-cargue');
     if (btnHeader) {
       btnHeader.classList.toggle('hidden', !puedeCrear);
-      if (puedeCrear && !btnHeader._bound) {
+      if (!btnHeader._bound) {
         btnHeader._bound = true;
         btnHeader.addEventListener('click', () => abrirFormularioCargue());
       }
@@ -49,15 +51,6 @@ const UI_CARGUE = (() => {
       ]);
 
       let html = '';
-
-      if (puedeCrear) {
-        html += `
-          <div style="margin-bottom:1.25rem">
-            <button class="btn btn-primary" id="btn-nuevo-cargue-action">
-              + Nuevo cargue
-            </button>
-          </div>`;
-      }
 
       if (!despachos.length) {
         html += `
@@ -113,10 +106,6 @@ const UI_CARGUE = (() => {
 
       bodyEl.innerHTML = html;
 
-      document.getElementById('btn-nuevo-cargue-action')?.addEventListener('click', () => {
-        abrirFormularioCargue();
-      });
-
     } catch (err) {
       bodyEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>${UI.escapeHtml(err.message)}</div></div>`;
     }
@@ -137,7 +126,7 @@ const UI_CARGUE = (() => {
       [vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos] = await Promise.all([
         DB.getVehiculos(true),
         DB_CARGUE.getAuxiliaresEntrega(true),
-        DB.api('GET', '/programacion_zona?estado=eq.liberada&order=fecha_operacion.desc,zona.asc'),
+        DB.api('GET', '/programacion_zona?estado=in.(liberada,con_novedad)&order=fecha_operacion.desc,zona.asc'),
         DB.getTipos(),
         DB_CARGUE.getDespachos(hoy),
       ]);
@@ -182,6 +171,20 @@ const UI_CARGUE = (() => {
       cantidad_programada: Math.max(0, z.cantidad_programada - (yaDesp[z.id] || 0)),
     })).filter(z => z.cantidad_programada > 0);
 
+    // Cargar verificaciones de las zonas para mostrar novedades de reemplazo
+    const verifMap = {}; // { programacion_id: verificacion }
+    if (zonasLib.length) {
+      try {
+        const ids = zonasLib.map(z => z.id);
+        const verifs = await DB.api('GET',
+          `/verificaciones?programacion_id=in.(${ids.map(i => encodeURIComponent(i)).join(',')})&order=fecha_hora.desc`
+        );
+        (verifs || []).forEach(v => {
+          if (!verifMap[v.programacion_id]) verifMap[v.programacion_id] = v;
+        });
+      } catch (e) { /* no bloquea el flujo */ }
+    }
+
     await UI.openDrawer('Nuevo cargue', () => `
       <form id="form-cargue" novalidate>
         <div class="form-group">
@@ -206,15 +209,39 @@ const UI_CARGUE = (() => {
         <div class="form-group">
           <label>Zonas a cargar</label>
           ${zonasLib.length === 0
-            ? '<p class="text-muted text-sm">No hay zonas liberadas. El despachador debe verificar primero.</p>'
+            ? '<p class="text-muted text-sm">No hay zonas liberadas ni con novedad. El despachador debe verificar primero.</p>'
             : `<div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
                 ${zonasLib.map(z => {
                   const t = tipoMap[z.tipo_id] || {};
-                  return `<label class="checkbox-label">
-                    <input type="checkbox" name="zonas" value="${z.id}"
-                      data-zona="${UI.escapeHtml(z.zona)}" data-tipo="${UI.escapeHtml(z.tipo_id)}"
-                      data-cantidad="${z.cantidad_programada}" />
-                    <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.
+                  const verif = verifMap[z.id];
+                  const tieneNovedad = z.estado === 'con_novedad';
+                  // Detectar si la novedad es un reemplazo
+                  const esReemplazo  = verif?.tipo_novedad === 'reemplazo';
+                  const tipoReemplLabel = esReemplazo && verif?.descripcion_novedad
+                    ? verif.descripcion_novedad.match(/Reemplazo con:\s*([^.]+)/)?.[1]?.trim() || ''
+                    : '';
+                  // Badge de estado
+                  const badgeEstado = tieneNovedad
+                    ? `<span style="font-size:.7rem;background:#FEF3C7;color:#92400E;padding:.1rem .4rem;border-radius:4px;font-weight:700;margin-left:.35rem">⚠️ Con novedad</span>`
+                    : '';
+                  // Info de reemplazo
+                  const infoReemplazo = esReemplazo && tipoReemplLabel
+                    ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 ${UI.escapeHtml(tipoReemplLabel)}</span>`
+                    : '';
+                  // Info de descripción de novedad adicional
+                  const otrasNovedades = tieneNovedad && verif?.descripcion_novedad && !esReemplazo
+                    ? `<div style="font-size:.72rem;color:#92400E;margin-top:.15rem;padding-left:1.4rem">${UI.escapeHtml(verif.descripcion_novedad)}</div>`
+                    : '';
+                  return `<label class="checkbox-label" style="flex-direction:column;align-items:flex-start">
+                    <div>
+                      <input type="checkbox" name="zonas" value="${z.id}"
+                        data-zona="${UI.escapeHtml(z.zona)}" data-tipo="${UI.escapeHtml(z.tipo_id)}"
+                        data-cantidad="${z.cantidad_programada}"
+                        data-novedad="${tieneNovedad ? '1' : '0'}"
+                        data-tipo-reemplazo="${UI.escapeHtml(esReemplazo && verif?.descripcion_novedad ? (verif.descripcion_novedad.match(/Reemplazo con:\s*([^\s.]+(?:\s+[^\s.]+)*)/)?.[1]?.trim().toLowerCase().replace(/ /g,'_').replace(/·.*/,'').trim() || '') : '')}" />
+                      <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.${badgeEstado}${infoReemplazo}
+                    </div>
+                    ${otrasNovedades}
                   </label>`;
                 }).join('')}
               </div>`}
@@ -364,6 +391,54 @@ const UI_CARGUE = (() => {
             cantidad_final:        carretaExtra,
           });
         }
+
+        // ── Reemplazo: descuenta del tipo original, agrega del tipo de reemplazo (total sin cambio) ──
+        const reemplCant = Math.max(0, parseInt(aj.reemplazo_cantidad || '0', 10) || 0);
+        const reemplTipo = aj.reemplazo_tipo || '';
+        if (reemplCant > 0 && reemplTipo) {
+          if (reemplTipo === tipoId) {
+            UI.toast(`En la zona ${cb.dataset.zona}: el tipo de reemplazo no puede ser el mismo tipo original`, 'error');
+            return;
+          }
+          // Verificar que no supere el total disponible
+          const totalConExtra = cantFin + grandExtra + medExtra + carretaExtra;
+          if (reemplCant > totalConExtra) {
+            UI.toast(`En la zona ${cb.dataset.zona}: la cantidad de reemplazo (${reemplCant}) supera el total (${totalConExtra})`, 'error');
+            return;
+          }
+          // Ajustar el último registro del tipo original que fue creado para esta zona,
+          // descontando la cantidad de reemplazo del tipo original.
+          // Buscamos la última entrada con el mismo programacionId y tipoId original.
+          const idxOriginal = zonas.map((z, i) => z.programacionId === id && z.tipo_id === tipoId ? i : -1).filter(i => i >= 0).pop();
+          if (idxOriginal !== undefined) {
+            const original = zonas[idxOriginal];
+            const nuevoFinal = original.cantidad_final - reemplCant;
+            if (nuevoFinal < 0) {
+              UI.toast(`En la zona ${cb.dataset.zona}: el reemplazo (${reemplCant}) supera las canastillas originales (${original.cantidad_final})`, 'error');
+              return;
+            }
+            if (nuevoFinal === 0) {
+              // Si quedan 0 del tipo original, eliminar esa entrada
+              zonas.splice(idxOriginal, 1);
+            } else {
+              zonas[idxOriginal] = { ...original, cantidad: nuevoFinal, cantidad_final: nuevoFinal };
+            }
+          }
+          // Crear entrada del tipo de reemplazo
+          zonas.push({
+            programacionId:        id,
+            zona:                  cb.dataset.zona,
+            tipo_id:               reemplTipo,
+            cantidad:              reemplCant,
+            cantidad_liberada:     reemplCant,
+            cantidad_reduccion:    0,
+            cantidad_bajas:        0,
+            cantidad_neg_leche:    0,
+            cantidad_transitorios: 0,
+            cantidad_final:        reemplCant,
+            es_reemplazo:          true,
+          });
+        }
       }
 
       await _procesarCargue({
@@ -394,10 +469,12 @@ const UI_CARGUE = (() => {
             Ajustes antes de despachar <span style="font-weight:400;color:var(--gray-500)">(opcional)</span>
           </div>
           ${checked.map(cb => {
-            const id      = cb.value;
-            const zona    = cb.dataset.zona;
-            const tipoId  = cb.dataset.tipo;
-            const cantLib = parseInt(cb.dataset.cantidad, 10) || 0;
+            const id          = cb.value;
+            const zona        = cb.dataset.zona;
+            const tipoId      = cb.dataset.tipo;
+            const cantLib     = parseInt(cb.dataset.cantidad, 10) || 0;
+            const tieneNov    = cb.dataset.novedad === '1';
+            const tipoReempl  = cb.dataset.tipoReemplazo || '';
             const aj      = ajustes[id] || { reduccion: 0, transitorios: 0,
                                               pequena_naranja: 0, pequena_negra: 0,
                                               grandes_extra: 0, medianas_extra: 0,
@@ -408,6 +485,16 @@ const UI_CARGUE = (() => {
             const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
             const totalExtra = (aj.grandes_extra   || 0) + (aj.medianas_extra || 0) + (aj.carretas_extra || 0);
 
+            // Banner de novedad de reemplazo
+            const bannerNovedad = tieneNov
+              ? `<div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:var(--radius-sm);padding:.45rem .65rem;margin-bottom:.6rem;font-size:.78rem;font-weight:700;color:#92400E">
+                  ⚠️ Esta zona tiene novedad registrada.
+                  ${tipoReempl
+                    ? `Reemplazo con: <strong>${tipoMap[tipoReempl]?.nombre || tipoReempl}</strong>. Registra la cantidad en el campo correspondiente.`
+                    : 'Revisa la descripción en el tablero antes de despachar.'}
+                 </div>`
+              : '';
+
             return `
               <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:.625rem;background:var(--gray-50,#f8fafc)">
 
@@ -416,6 +503,7 @@ const UI_CARGUE = (() => {
                   <span style="font-weight:800;font-family:monospace">
                     ${UI.escapeHtml(zona)}
                     <small style="font-family:inherit;font-weight:500;color:var(--gray-500)">· ${UI.escapeHtml(tNombre)}</small>
+                    ${tieneNov ? `<span style="font-size:.7rem;background:#FEF3C7;color:#92400E;padding:.1rem .4rem;border-radius:4px;margin-left:.4rem">⚠️ Novedad</span>` : ''}
                   </span>
                   <span style="font-size:.82rem">
                     Liberado: <strong>${cantLib}</strong> · Final:
@@ -425,6 +513,8 @@ const UI_CARGUE = (() => {
                     </strong>
                   </span>
                 </div>
+
+                ${bannerNovedad}
 
                 ${esPeq ? `
                 <!-- 1. Separación naranja / negra -->
@@ -464,8 +554,9 @@ const UI_CARGUE = (() => {
                 <!-- 2. Grande, Mediana y Carreta -->
                 <div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
                   <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.4rem">
-                    📦 Grande · Mediana · Carreta
-                    ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} en total</span>` : ''}
+                    📦 Novedades de tipo (Extra)
+                    ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} al total</span>` : ''}
+                    <span style="font-weight:400;font-size:.7rem;color:var(--gray-500)"> · Suma al total original</span>
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
                     <div>
@@ -507,6 +598,39 @@ const UI_CARGUE = (() => {
                       data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="transitorios"
                       value="${aj.transitorios || ''}" placeholder="0"
                       style="padding:.4rem .5rem;font-size:1rem;border-color:#86EFAC" />
+                  </div>
+                </div>
+
+                <!-- 4. Reemplazo (sin cambio de total) -->
+                <div style="background:#F0FDF4;border:1px solid #A7F3D0;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-top:.5rem">
+                  <div style="font-size:.72rem;font-weight:800;color:#065F46;margin-bottom:.4rem">
+                    🔄 Reemplazo <span style="font-weight:400;color:var(--gray-500)">— el total NO cambia</span>
+                  </div>
+                  <div style="font-size:.73rem;color:#047857;margin-bottom:.45rem">
+                    Indica cuántas canastillas se reemplazaron y por qué tipo. Se descuentan del tipo original y se suman al tipo de reemplazo.
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+                    <div>
+                      <label style="font-size:.75rem;color:#065F46;display:block;font-weight:700;margin-bottom:.2rem">Cantidad reemplazada</label>
+                      <input type="number" min="0" class="form-control c-reemplazo-cant"
+                        data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}"
+                        value="${aj.reemplazo_cantidad || ''}" placeholder="0"
+                        style="padding:.4rem .5rem;font-size:1rem;border-color:#A7F3D0" />
+                    </div>
+                    <div>
+                      <label style="font-size:.75rem;color:#065F46;display:block;font-weight:700;margin-bottom:.2rem">Tipo que reemplazó</label>
+                      <select class="form-control c-reemplazo-tipo"
+                        data-id="${UI.escapeHtml(id)}"
+                        style="padding:.4rem .5rem;font-size:.88rem;border-color:#A7F3D0">
+                        <option value="">Ninguno</option>
+                        <option value="grande"          ${aj.reemplazo_tipo === 'grande'          ? 'selected' : ''}>Grande · Alpina</option>
+                        <option value="mediana"         ${aj.reemplazo_tipo === 'mediana'         ? 'selected' : ''}>Mediana · Alpina</option>
+                        <option value="pequena"         ${aj.reemplazo_tipo === 'pequena'         ? 'selected' : ''}>Pequeña · TYM</option>
+                        <option value="pequena_naranja" ${aj.reemplazo_tipo === 'pequena_naranja' ? 'selected' : ''}>Pequeña Naranja · TYM</option>
+                        <option value="pequena_negra"   ${aj.reemplazo_tipo === 'pequena_negra'   ? 'selected' : ''}>Pequeña Negra · TYM</option>
+                        <option value="carreta"         ${aj.reemplazo_tipo === 'carreta'         ? 'selected' : ''}>Carreta</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -566,6 +690,28 @@ const UI_CARGUE = (() => {
           const cantLib = cb ? (parseInt(cb.dataset.cantidad, 10) || 0) : 0;
           const fin     = _calcFin(cantLib, ajustes[id]);
           _actualizarIndicadorColor(id, fin);
+        });
+      });
+
+      // ── Listeners reemplazo ──
+      cont.querySelectorAll('.c-reemplazo-cant').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const id = inp.dataset.id;
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, transitorios: 0,
+                                             pequena_naranja: 0, pequena_negra: 0,
+                                             grandes_extra: 0, medianas_extra: 0,
+                                             carretas_extra: 0 };
+          ajustes[id].reemplazo_cantidad = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+        });
+      });
+      cont.querySelectorAll('.c-reemplazo-tipo').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const id = sel.dataset.id;
+          if (!ajustes[id]) ajustes[id] = { reduccion: 0, transitorios: 0,
+                                             pequena_naranja: 0, pequena_negra: 0,
+                                             grandes_extra: 0, medianas_extra: 0,
+                                             carretas_extra: 0 };
+          ajustes[id].reemplazo_tipo = sel.value || null;
         });
       });
     }
@@ -712,6 +858,8 @@ const UI_CARGUE = (() => {
           cantidad_bajas:     z.cantidad_bajas     ?? 0,
           cantidad_neg_leche: z.cantidad_neg_leche ?? 0,
           cantidad_final:     z.cantidad_final     ?? z.cantidad,
+          // es_reemplazo solo se envía si la DB soporta esa columna
+          ...(z.es_reemplazo ? { es_reemplazo: true } : {}),
         });
         // Solo actualizar el estado una vez por programacion_id
         // (una zona pequeña genera 2 entradas cuando se separa por color)
@@ -793,7 +941,7 @@ const UI_CARGUE = (() => {
       tipos.forEach(t => { tipoMap[t.id] = t; });
 
       const totalFinal = detalle.reduce((s, d) => s + d.cantidad_final, 0);
-      const hayAjustes = detalle.some(d => (d.cantidad_reduccion || 0) > 0 || (d.cantidad_bajas || 0) > 0 || (d.cantidad_neg_leche || 0) > 0);
+      const hayAjustes = detalle.some(d => (d.cantidad_reduccion || 0) > 0 || (d.cantidad_bajas || 0) > 0 || (d.cantidad_neg_leche || 0) > 0 || d.es_reemplazo);
       const auxEnt1Obj = auxObjMap[despacho.aux_entrega_1_id] || {};
       const auxDespObj = auxObjMap[despacho.aux_despacho_id] || {};
       const placaTxt   = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? despacho.vehiculo_placa : 'No asignado';
@@ -823,9 +971,10 @@ const UI_CARGUE = (() => {
                   if (d.cantidad_reduccion) partes.push(`Red: -${d.cantidad_reduccion}`);
                   if (d.cantidad_bajas)     partes.push(`Bajas: +${d.cantidad_bajas}`);
                   if (d.cantidad_neg_leche) partes.push(`Neg.leche: +${d.cantidad_neg_leche}`);
+                  if (d.es_reemplazo)       partes.push(`🔄 Reemplazo`);
                   return `<tr>
                     <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(d.zona)}</td>
-                    <td>${UI.escapeHtml(tipoMap[d.tipo_id]?.nombre || d.tipo_id)}</td>
+                    <td>${UI.escapeHtml(tipoMap[d.tipo_id]?.nombre || d.tipo_id)}${d.es_reemplazo ? ' <span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px">🔄 Reem.</span>' : ''}</td>
                     <td style="text-align:right">${d.cantidad_liberada}</td>
                     ${hayAjustes ? `<td style="font-size:.75rem;color:var(--gray-600)">${partes.length ? partes.join(' · ') : '—'}</td>` : ''}
                     <td style="text-align:right;font-weight:700">${d.cantidad_final}</td>

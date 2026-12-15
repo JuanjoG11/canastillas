@@ -51,12 +51,16 @@ const AUTH = (() => {
   ];
 
   // ─── Login ──────────────────────────────────────────────────────────────────
-  async function login(cedula) {
+  /**
+   * Paso 1: buscar usuario por cédula.
+   * Devuelve el nombre para mostrar en el paso del PIN.
+   */
+  async function buscarPorCedula(cedula) {
     const c = (cedula || '').trim();
     if (!c) throw new Error('Ingrese su cédula');
 
     const url = `${SUPABASE_URL}/rest/v1/usuarios` +
-                `?cedula=eq.${encodeURIComponent(c)}&activo=eq.true&select=*`;
+                `?cedula=eq.${encodeURIComponent(c)}&activo=eq.true&select=id,nombre,cargo,roles,pin`;
     let res;
     try {
       res = await fetch(url, {
@@ -74,11 +78,34 @@ const AUTH = (() => {
     if (!data || data.length === 0) {
       throw new Error('Cédula no encontrada o usuario inactivo');
     }
-    const usuario = data[0];
+    return data[0]; // { id, nombre, cargo, roles, pin }
+  }
+
+  /**
+   * Paso 2: validar PIN y crear sesión.
+   * El PIN se guarda en la columna `pin` de la tabla `usuarios`.
+   */
+  async function login(cedula, pin) {
+    const c   = (cedula || '').trim();
+    const p   = (pin    || '').trim();
+    if (!c) throw new Error('Ingrese su cédula');
+    if (!p) throw new Error('Ingrese su contraseña');
+
+    const usuario = await buscarPorCedula(c);
+
+    // Si el usuario no tiene PIN configurado aún, se lo pedimos igual
+    // (el admin debe haberlo configurado previamente)
+    if (!usuario.pin) {
+      throw new Error('Este usuario no tiene contraseña configurada. Pida al administrador que la asigne en Configuración → Usuarios.');
+    }
+
+    if (String(usuario.pin).trim() !== String(p).trim()) {
+      throw new Error('Contraseña incorrecta');
+    }
 
     const session = {
       id:        usuario.id,
-      cedula:    usuario.cedula,
+      cedula:    c,
       nombre:    usuario.nombre,
       cargo:     usuario.cargo  || '',
       roles:     usuario.roles  || [],
@@ -174,6 +201,7 @@ const AUTH = (() => {
 
   return {
     login,
+    buscarPorCedula,
     logout,
     refrescarSesion,
     getSession,

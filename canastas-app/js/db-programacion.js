@@ -90,8 +90,9 @@ const DB_PROG = (() => {
     conteo_grandes, conteo_medianas, conteo_pequenas,
     tiene_novedad, tipo_novedad, descripcion_novedad,
     es_sustitucion, cant_sustitucion,
+    tipo_reemplazo,
   }) {
-    const data = await POST('/verificaciones', {
+    const payload = {
       programacion_id,
       conteo_grandes:      conteo_grandes  || 0,
       conteo_medianas:     conteo_medianas || 0,
@@ -102,7 +103,10 @@ const DB_PROG = (() => {
       es_sustitucion:      es_sustitucion  || false,
       cant_sustitucion:    cant_sustitucion || 0,
       usuario_id:          AUTH.getCurrentUserId(),
-    });
+    };
+    // Solo enviar tipo_reemplazo si tiene valor (evita error si la columna no existe aún)
+    if (tipo_reemplazo) payload.tipo_reemplazo = tipo_reemplazo;
+    const data = await POST('/verificaciones', payload);
     return Array.isArray(data) ? data[0] : data;
   }
 

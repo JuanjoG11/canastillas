@@ -26,7 +26,18 @@ const UI_TABLERO = (() => {
     pequena:         'Pequeña · TYM',
     pequena_naranja: 'Pequeña Naranja · TYM',
     pequena_negra:   'Pequeña Negra · TYM',
+    carreta:         'Carreta',
   };
+
+  // Tipos disponibles para seleccionar como "reemplazado por"
+  const TODOS_LOS_TIPOS = [
+    { id: 'grande',          label: 'Grande · Alpina'         },
+    { id: 'mediana',         label: 'Mediana · Alpina'        },
+    { id: 'pequena',         label: 'Pequeña · TYM'           },
+    { id: 'pequena_naranja', label: 'Pequeña Naranja · TYM'   },
+    { id: 'pequena_negra',   label: 'Pequeña Negra · TYM'     },
+    { id: 'carreta',         label: 'Carreta'                 },
+  ];
 
   let _fecha = null;
   let _programacion = [];
@@ -403,11 +414,26 @@ const UI_TABLERO = (() => {
                 <select id="v-tipo-novedad" class="form-control" style="margin-bottom:.5rem">
                   <option value="">Tipo de novedad...</option>
                   <option value="canastillas_faltantes">Canastillas faltantes</option>
+                  <option value="reemplazo">Reemplazo de canastillas</option>
                   <option value="sticker_incorrecto">Sticker de zona incorrecto</option>
                   <option value="tipo_incorrecto">Tipo de canastilla incorrecto</option>
                   <option value="zona_equivocada">Zona equivocada</option>
                   <option value="otra">Otra</option>
                 </select>
+                <!-- Detalle extra para reemplazo -->
+                <div id="v-reemplazo-detalle" class="hidden"
+                  style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:var(--radius-sm);padding:.65rem .75rem;margin-bottom:.5rem">
+                  <div style="font-size:.78rem;font-weight:800;color:#9A3412;margin-bottom:.4rem">
+                    🔄 Tipo de canastilla que reemplazó
+                  </div>
+                  <select id="v-tipo-reemplazo" class="form-control" style="margin-bottom:.4rem">
+                    <option value="">Seleccionar tipo que se usó como reemplazo...</option>
+                    ${TODOS_LOS_TIPOS.map(t => `<option value="${t.id}">${t.label}</option>`).join('')}
+                  </select>
+                  <small class="text-muted">
+                    El total de la zona no cambia. Se registra qué tipo se usó para cubrir las canastillas originales.
+                  </small>
+                </div>
                 <textarea id="v-desc-novedad" class="form-control" rows="2"
                   placeholder="Descripción de la novedad..."></textarea>
               </div>
@@ -486,6 +512,12 @@ const UI_TABLERO = (() => {
       actualizarPreview();
     });
 
+    // Tipo de novedad → mostrar/ocultar sección de reemplazo
+    document.getElementById('v-tipo-novedad')?.addEventListener('change', e => {
+      const reemplazoDet = document.getElementById('v-reemplazo-detalle');
+      reemplazoDet?.classList.toggle('hidden', e.target.value !== 'reemplazo');
+    });
+
     // Liberar
     btnLiberar?.addEventListener('click', async () => {
       await _guardarYLiberar(prog, false);
@@ -509,6 +541,7 @@ const UI_TABLERO = (() => {
     const cantSust    = parseInt(document.getElementById('v-cant-sust')?.value || '0', 10) || 0;
     const checkNov    = document.getElementById('v-tiene-novedad');
     const tipoNov     = document.getElementById('v-tipo-novedad')?.value || '';
+    const tipoReempl  = document.getElementById('v-tipo-reemplazo')?.value || '';
     const descNov     = document.getElementById('v-desc-novedad')?.value.trim() || '';
 
     if (conNovedad) {
@@ -520,6 +553,18 @@ const UI_TABLERO = (() => {
         UI.toast('Selecciona el tipo de novedad', 'error');
         return;
       }
+      if (tipoNov === 'reemplazo' && !tipoReempl) {
+        UI.toast('Indica qué tipo de canastilla se usó como reemplazo', 'error');
+        return;
+      }
+    }
+
+    // Construir descripción incluyendo tipo de reemplazo si aplica
+    let descFinal = descNov;
+    if (tipoNov === 'reemplazo' && tipoReempl) {
+      const tipoLabel = TODOS_LOS_TIPOS.find(t => t.id === tipoReempl)?.label || tipoReempl;
+      const prefijo   = `Reemplazo con: ${tipoLabel}`;
+      descFinal = descNov ? `${prefijo}. ${descNov}` : prefijo;
     }
 
     const tId = prog.tipo_id || (_tipos[prog.tipo_id] && _tipos[prog.tipo_id].id) || 'pequena';
@@ -531,12 +576,14 @@ const UI_TABLERO = (() => {
         programacion_id:     prog.id,
         conteo_grandes:      tId === 'grande'  ? conteo : 0,
         conteo_medianas:     tId === 'mediana' ? conteo : 0,
-        conteo_pequenas:     tId === 'pequena' ? conteo : 0,
+        conteo_pequenas:     (tId === 'pequena' || tId === 'pequena_naranja' || tId === 'pequena_negra') ? conteo : 0,
         tiene_novedad:       conNovedad && (checkNov?.checked || false),
         tipo_novedad:        tipoNov || null,
-        descripcion_novedad: descNov || null,
+        descripcion_novedad: descFinal || null,
         es_sustitucion:      checkSust?.checked || false,
         cant_sustitucion:    cantSust,
+        // Guardar el tipo de reemplazo en campo adicional (si existe la columna) o en descripción
+        tipo_reemplazo:      tipoReempl || null,
       });
 
       // Actualizar estado de la zona

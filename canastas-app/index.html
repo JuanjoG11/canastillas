@@ -51,17 +51,41 @@
       <p>TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S.</p>
     </div>
     <div id="login-error" class="login-error hidden"></div>
-    <form id="login-form" novalidate>
+
+    <!-- Paso 1: Cédula -->
+    <form id="login-form-cedula" novalidate>
       <div class="form-group">
         <label for="login-cedula">Cédula</label>
         <input id="login-cedula" class="form-control form-control-lg" type="text"
-          placeholder="Número de cédula" autocomplete="username"
+          placeholder="Número de cédula" autocomplete="off"
           inputmode="numeric" pattern="[0-9]*" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block btn-xl" style="margin-top:1.5rem">
+        Continuar →
+      </button>
+    </form>
+
+    <!-- Paso 2: PIN (oculto hasta confirmar cédula) -->
+    <form id="login-form-pin" class="hidden" novalidate>
+      <div style="margin-bottom:1.25rem;padding:.75rem 1rem;background:#f1f5f9;border-radius:8px;text-align:center">
+        <div style="font-size:.8rem;color:#64748b;margin-bottom:.2rem">Iniciando sesión como</div>
+        <div id="login-nombre-usuario" style="font-weight:800;font-size:1.05rem;color:#0F4C81"></div>
+      </div>
+      <div class="form-group">
+        <label for="login-pin">Contraseña (4 dígitos)</label>
+        <input id="login-pin" class="form-control form-control-lg" type="password"
+          placeholder="····" autocomplete="off"
+          inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required
+          style="letter-spacing:.5rem;text-align:center;font-size:1.5rem" />
       </div>
       <button type="submit" class="btn btn-primary btn-block btn-xl" style="margin-top:1.5rem">
         Ingresar
       </button>
+      <button type="button" id="btn-login-volver" class="btn btn-secondary btn-block" style="margin-top:.75rem">
+        ← Cambiar cédula
+      </button>
     </form>
+
     <p class="text-muted text-sm" style="text-align:center;margin-top:1.5rem">
       Versión 1.0 · Solo tablet de bodega
     </p>
@@ -512,20 +536,20 @@
 
 <!-- ─── SCRIPTS ─── -->
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="js/auth.js?v=7"></script>
+<script src="js/auth.js?v=8"></script>
 <script src="js/db.js?v=7"></script>
 <script src="js/db-programacion.js?v=7"></script>
 <script src="js/db-cargue.js?v=7"></script>
 <script src="js/firma.js?v=7"></script>
 <script src="js/ui.js?v=7"></script>
-<script src="js/ui-config.js?v=7"></script>
-<script src="js/ui-tablero.js?v=9"></script>
-<script src="js/ui-cargue.js?v=14"></script>
+<script src="js/ui-config.js?v=8"></script>
+<script src="js/ui-tablero.js?v=10"></script>
+<script src="js/ui-cargue.js?v=16"></script>
 <script src="js/ui-cuadre.js?v=12"></script>
 <script src="js/ui-faltantes.js?v=7"></script>
 <script src="js/ui-mula-clientes.js?v=9"></script>
 <script src="js/ui-informes.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/app.js?v=9"></script>
 
 
 </body>

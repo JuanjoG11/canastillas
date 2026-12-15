@@ -22,13 +22,10 @@ const APP = (() => {
     UI.setLoading(true);
     try { await DB.init(); } catch (e) { console.warn('DB.init:', e); }
 
-    if (AUTH.isLoggedIn()) {
-      await AUTH.refrescarSesion();
-      if (AUTH.isLoggedIn()) await _mostrarApp();
-      else _mostrarLogin();
-    } else {
-      _mostrarLogin();
-    }
+    // No permitir ingreso automático: siempre pedir cédula + PIN aunque
+    // haya una sesión en sessionStorage de este tab.
+    AUTH.logout();
+    _mostrarLogin();
 
     _bindLoginForm();
     _bindLogout();
@@ -44,6 +41,11 @@ const APP = (() => {
   function _mostrarLogin() {
     document.getElementById('login-screen').classList.remove('hidden');
     document.getElementById('app-screen').classList.add('hidden');
+    // Siempre mostrar el paso 1 (cédula) al volver al login
+    document.getElementById('login-form-cedula')?.classList.remove('hidden');
+    document.getElementById('login-form-pin')?.classList.add('hidden');
+    const errEl = document.getElementById('login-error');
+    if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
     setTimeout(() => document.getElementById('login-cedula')?.focus(), 100);
   }
 
@@ -58,7 +60,8 @@ const APP = (() => {
   }
 
   function _bindLoginForm() {
-    document.getElementById('login-form').addEventListener('submit', async e => {
+    // ── Paso 1: validar cédula y mostrar formulario de PIN ──
+    document.getElementById('login-form-cedula')?.addEventListener('submit', async e => {
       e.preventDefault();
       const cedula = document.getElementById('login-cedula')?.value.trim();
       const errEl  = document.getElementById('login-error');
@@ -67,8 +70,12 @@ const APP = (() => {
 
       UI.setLoading(true);
       try {
-        await AUTH.login(cedula);
-        await _mostrarApp();
+        const usuario = await AUTH.buscarPorCedula(cedula);
+        // Mostrar nombre del usuario y pasar al paso del PIN
+        document.getElementById('login-nombre-usuario').textContent = usuario.nombre;
+        document.getElementById('login-form-cedula').classList.add('hidden');
+        document.getElementById('login-form-pin').classList.remove('hidden');
+        setTimeout(() => document.getElementById('login-pin')?.focus(), 100);
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
@@ -76,6 +83,42 @@ const APP = (() => {
       } finally {
         UI.setLoading(false);
       }
+    });
+
+    // ── Paso 2: validar PIN e iniciar sesión ──
+    document.getElementById('login-form-pin')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const cedula = document.getElementById('login-cedula')?.value.trim();
+      const pin    = document.getElementById('login-pin')?.value.trim();
+      const errEl  = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+
+      UI.setLoading(true);
+      try {
+        await AUTH.login(cedula, pin);
+        // Limpiar PIN del campo antes de continuar
+        const pinEl = document.getElementById('login-pin');
+        if (pinEl) pinEl.value = '';
+        await _mostrarApp();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+        document.getElementById('login-pin')?.select();
+      } finally {
+        UI.setLoading(false);
+      }
+    });
+
+    // ── Volver al paso de cédula ──
+    document.getElementById('btn-login-volver')?.addEventListener('click', () => {
+      document.getElementById('login-form-pin').classList.add('hidden');
+      document.getElementById('login-form-cedula').classList.remove('hidden');
+      const errEl = document.getElementById('login-error');
+      if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+      const pinEl = document.getElementById('login-pin');
+      if (pinEl) pinEl.value = '';
+      setTimeout(() => document.getElementById('login-cedula')?.focus(), 100);
     });
   }
 
