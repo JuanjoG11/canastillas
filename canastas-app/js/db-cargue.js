@@ -215,14 +215,17 @@ const DB_CARGUE = (() => {
   }
 
   async function crearCliente(campos) {
-    const data = await POST('/clientes', {
+    // Si tiene código usa upsert para no duplicar al reimportar
+    const path   = campos.codigo?.trim() ? '/clientes?on_conflict=codigo' : '/clientes';
+    const extraH = campos.codigo?.trim() ? { Prefer: 'resolution=merge-duplicates,return=representation' } : {};
+    const data = await api('POST', path, {
       nombre:              campos.nombre.trim().toUpperCase(),
       codigo:              campos.codigo?.trim() || null,
       zona:                campos.zona?.trim()   || null,
       ciudad:              campos.ciudad?.trim() || null,
       autorizado_prestamo: campos.autorizado_prestamo || false,
       activo:              true,
-    });
+    }, extraH);
     return first(data);
   }
 

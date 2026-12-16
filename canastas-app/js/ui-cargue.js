@@ -344,9 +344,10 @@ const UI_CARGUE = (() => {
         }
 
         // ── Novedades: grandes, medianas y carretas extra para esta zona ──
-        const grandExtra   = Math.max(0, parseInt(aj.grandes_extra  || '0', 10) || 0);
-        const medExtra     = Math.max(0, parseInt(aj.medianas_extra || '0', 10) || 0);
-        const carretaExtra = Math.max(0, parseInt(aj.carretas_extra || '0', 10) || 0);
+        // (No se permite duplicar el mismo tipo original de la zona; para sumar del mismo tipo usar Transitorios)
+        const grandExtra   = tipoId !== 'grande'  ? Math.max(0, parseInt(aj.grandes_extra  || '0', 10) || 0) : 0;
+        const medExtra     = tipoId !== 'mediana' ? Math.max(0, parseInt(aj.medianas_extra || '0', 10) || 0) : 0;
+        const carretaExtra = tipoId !== 'carreta' ? Math.max(0, parseInt(aj.carretas_extra || '0', 10) || 0) : 0;
         if (grandExtra > 0) {
           zonas.push({
             programacionId:        id,
@@ -549,37 +550,42 @@ const UI_CARGUE = (() => {
                 </div>
                 ` : ''}
 
-                <!-- 2. Grande, Mediana y Carreta -->
-                <div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
-                  <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.4rem">
-                    📦 Novedades de tipo (Extra)
-                    ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} al total</span>` : ''}
-                    <span style="font-weight:400;font-size:.7rem;color:var(--gray-500)"> · Suma al total original</span>
-                  </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
-                    <div>
+                <!-- 2. Grande, Mediana y Carreta (solo tipos distintos al original) -->
+                ${(() => {
+                  const extras = [
+                    tipoId !== 'grande' ? `<div>
                       <label style="font-size:.75rem;color:var(--gray-700);display:block;font-weight:700;margin-bottom:.2rem">Grande (+)</label>
                       <input type="number" min="0" class="form-control c-extra-num"
                         data-id="${UI.escapeHtml(id)}" data-field="grandes_extra"
                         value="${aj.grandes_extra || ''}" placeholder="0"
                         style="padding:.4rem .5rem;font-size:1rem" />
-                    </div>
-                    <div>
+                    </div>` : '',
+                    tipoId !== 'mediana' ? `<div>
                       <label style="font-size:.75rem;color:var(--gray-700);display:block;font-weight:700;margin-bottom:.2rem">Mediana (+)</label>
                       <input type="number" min="0" class="form-control c-extra-num"
                         data-id="${UI.escapeHtml(id)}" data-field="medianas_extra"
                         value="${aj.medianas_extra || ''}" placeholder="0"
                         style="padding:.4rem .5rem;font-size:1rem" />
-                    </div>
-                    <div>
+                    </div>` : '',
+                    tipoId !== 'carreta' ? `<div>
                       <label style="font-size:.75rem;color:#7C3AED;display:block;font-weight:700;margin-bottom:.2rem">🛒 Carreta (+)</label>
                       <input type="number" min="0" class="form-control c-extra-num"
                         data-id="${UI.escapeHtml(id)}" data-field="carretas_extra"
                         value="${aj.carretas_extra || ''}" placeholder="0"
                         style="padding:.4rem .5rem;font-size:1rem;border-color:#C4B5FD" />
+                    </div>` : '',
+                  ].filter(Boolean);
+                  return `<div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
+                    <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.4rem">
+                      📦 Novedades de tipo (Extra)
+                      ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} al total</span>` : ''}
+                      <span style="font-weight:400;font-size:.7rem;color:var(--gray-500)"> · Suma al total original</span>
                     </div>
-                  </div>
-                </div>
+                    <div style="display:grid;grid-template-columns:repeat(${extras.length},1fr);gap:.5rem">
+                      ${extras.join('')}
+                    </div>
+                  </div>`;
+                })()}
 
                 <!-- 3. Reducción y Transitorios -->
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">

@@ -82,6 +82,7 @@ const UI_CUADRE = (() => {
                 <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
                   ${badge}
                   <button class="btn btn-secondary btn-sm" onclick="UI_CUADRE.verDocumentoDescuento('${d.id}')">📄 Constancia</button>
+                  <button class="btn btn-secondary btn-sm" onclick="UI_CUADRE.verRelacionPrestamos('${d.id}')">📋 Préstamos</button>
                 </div>
               </div>
             </div>`;
@@ -691,5 +692,147 @@ const UI_CUADRE = (() => {
     return p.length >= 2 ? p[0] + ' ' + p[1] : p[0];
   }
 
-  return { render, abrirCuadre, verDocumentoDescuento };
+  // ═══════════════════════════════════════════════════════
+  // RELACIÓN DE PRÉSTAMOS
+  // ═══════════════════════════════════════════════════════
+
+  async function verRelacionPrestamos(despachoId) {
+    UI.setLoading(true);
+    try {
+      const [despacho, comprobantes, tipos, usuarios, auxEntregaAll, clientes] = await Promise.all([
+        DB_CARGUE.getDespachoById(despachoId),
+        DB_CARGUE.getComprobantes(despachoId),
+        DB.getTipos(),
+        DB.getUsuarios(false),
+        DB_CARGUE.getAuxiliaresEntrega(false),
+        DB_CARGUE.getClientes(false),
+      ]);
+
+      const auxObjMap  = {};
+      usuarios.forEach(u    => { auxObjMap[u.id] = u; });
+      auxEntregaAll.forEach(a => { auxObjMap[a.id] = a; });
+      const tipoMap    = {};
+      tipos.forEach(t  => { tipoMap[t.id] = t; });
+      const clienteMap = {};
+      clientes.forEach(c => { clienteMap[c.id] = c; });
+
+      const prestamos = comprobantes.filter(c => c.tipo_movimiento === 'prestamo');
+      const auxObj    = auxObjMap[despacho.aux_entrega_1_id] || {};
+
+      const rawFecha  = despacho.created_at || despacho.fecha_operacion;
+      let fechaTxt    = '—';
+      if (rawFecha) {
+        const dt = new Date(rawFecha);
+        if (!isNaN(dt.getTime())) {
+          fechaTxt = /^\d{4}-\d{2}-\d{2}$/.test(String(rawFecha))
+            ? String(rawFecha).split('-').reverse().join('/')
+            : dt.toLocaleDateString('es-CO');
+        }
+      }
+      const placaTxt = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A')
+        ? despacho.vehiculo_placa : 'No asignado';
+
+      // Totales por tipo
+      const totales = {};
+      prestamos.forEach(p => {
+        totales[p.tipo_id] = (totales[p.tipo_id] || 0) + p.cantidad;
+      });
+      const totalGeneral = prestamos.reduce((s, p) => s + p.cantidad, 0);
+
+      UI.setLoading(false);
+      UI.openDrawer('Relación de préstamos en ruta', () => `
+        <div id="doc-prestamos-print" style="background:#fff;padding:.5rem">
+          <div style="text-align:center;border-bottom:2px solid var(--border);padding-bottom:.75rem;margin-bottom:1rem">
+            <div style="font-weight:800;font-size:1rem">RELACIÓN DE CANASTILLAS EN PRÉSTAMO</div>
+            <div class="text-muted text-sm">TIENDAS Y MARCAS DEL EJE CAFETERO S.A.S. · NIT 900.973.932-9</div>
+          </div>
+
+          <div style="font-size:.82rem;margin-bottom:.875rem;line-height:1.6">
+            <div><strong>Fecha:</strong> ${UI.escapeHtml(fechaTxt)}</div>
+            <div><strong>Auxiliar:</strong> ${UI.escapeHtml(auxObj.nombre || '—')} · CC ${UI.escapeHtml(auxObj.cedula || '—')}</div>
+            <div><strong>Vehículo:</strong> ${UI.escapeHtml(placaTxt)}</div>
+            <div><strong>Total en préstamo:</strong> <strong style="color:var(--warning)">${totalGeneral} canastillas</strong></div>
+          </div>
+
+          ${prestamos.length === 0
+            ? `<div class="empty-state" style="padding:1.5rem 0">
+                 <div class="empty-icon">✅</div>
+                 <div>No hay préstamos registrados en esta ruta.</div>
+               </div>`
+            : `<div class="table-wrapper" style="margin-bottom:.875rem">
+                <table class="data-table" style="font-size:.82rem">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Cliente</th>
+                      <th>Zona</th>
+                      <th style="text-align:center">Tipo</th>
+                      <th style="text-align:right">Cant.</th>
+                      <th>Hora</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${prestamos.map((p, i) => {
+                      const cli  = clienteMap[p.cliente_id];
+                      const hora = new Date(p.fecha_hora).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+                      return `<tr>
+                        <td>${i + 1}</td>
+                        <td><strong>${UI.escapeHtml(cli?.nombre || 'Sin cliente')}</strong></td>
+                        <td>${UI.escapeHtml(cli?.zona || '—')}</td>
+                        <td style="text-align:center">${UI.escapeHtml(tipoMap[p.tipo_id]?.nombre || p.tipo_id)}</td>
+                        <td style="text-align:right;font-weight:700">${p.cantidad}</td>
+                        <td>${hora}</td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                  <tfoot>
+                    ${Object.entries(totales).map(([tid, cant]) =>
+                      `<tr style="background:var(--gray-100);font-weight:700">
+                        <td colspan="4">Subtotal ${UI.escapeHtml(tipoMap[tid]?.nombre || tid)}</td>
+                        <td style="text-align:right">${cant}</td>
+                        <td></td>
+                      </tr>`
+                    ).join('')}
+                    <tr style="background:var(--brand-light);font-weight:800">
+                      <td colspan="4">TOTAL EN PRÉSTAMO</td>
+                      <td style="text-align:right;color:var(--brand-dark)">${totalGeneral}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <div style="font-size:.78rem;color:var(--gray-600);margin-bottom:1rem;text-align:justify">
+                Las canastillas indicadas en esta relación fueron entregadas temporalmente a los clientes
+                relacionados durante la ruta del ${UI.escapeHtml(fechaTxt)}. El auxiliar <strong>${UI.escapeHtml(auxObj.nombre || '—')}</strong>
+                es responsable de su recuperación en rutas posteriores o de reportar su estado.
+              </div>`}
+
+          <div style="margin-top:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:2rem">
+            <div style="text-align:center">
+              <div style="border-top:1px solid #1e293b;padding-top:.35rem;font-size:.75rem;font-weight:700">
+                ${UI.escapeHtml(auxObj.nombre || '—')}<br>
+                <span style="font-weight:400;color:var(--gray-600)">C.C. ${UI.escapeHtml(auxObj.cedula || '—')}</span>
+              </div>
+            </div>
+            <div style="text-align:center">
+              <div style="border-top:1px solid #1e293b;padding-top:.35rem;font-size:.75rem;font-weight:700">
+                Recibido en bodega<br>
+                <span style="font-weight:400;color:var(--gray-600)">Firma y nombre</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-block no-print" style="margin-top:1rem" onclick="window.print()">
+          🖨️ Imprimir / Guardar PDF
+        </button>
+      `, null);
+    } catch (err) {
+      UI.setLoading(false);
+      UI.toast('Error al cargar préstamos: ' + err.message, 'error');
+    }
+  }
+
+  return { render, abrirCuadre, verDocumentoDescuento, verRelacionPrestamos };
 })();
