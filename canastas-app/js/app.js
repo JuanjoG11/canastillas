@@ -22,10 +22,15 @@ const APP = (() => {
     UI.setLoading(true);
     try { await DB.init(); } catch (e) { console.warn('DB.init:', e); }
 
-    // No permitir ingreso automático: siempre pedir cédula + PIN aunque
-    // haya una sesión en sessionStorage de este tab.
-    AUTH.logout();
-    _mostrarLogin();
+    // Si hay sesión activa (recarga de página), entrar directo sin pedir PIN de nuevo.
+    // Si no hay sesión (tab nuevo o se cerró sesión), mostrar login.
+    if (AUTH.isLoggedIn()) {
+      await AUTH.refrescarSesion();
+      if (AUTH.isLoggedIn()) await _mostrarApp();
+      else _mostrarLogin();
+    } else {
+      _mostrarLogin();
+    }
 
     _bindLoginForm();
     _bindLogout();

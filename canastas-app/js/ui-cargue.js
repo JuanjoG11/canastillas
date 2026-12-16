@@ -326,22 +326,8 @@ const UI_CARGUE = (() => {
               cantidad_final:        aj.pequena_negra,
             });
           }
-          // Si sobran pequeñas sin color asignado, guardarlas como tipo original
-          const restante = cantFin - totalColor;
-          if (restante > 0) {
-            zonas.push({
-              programacionId:        id,
-              zona:                  cb.dataset.zona,
-              tipo_id:               tipoId,
-              cantidad:              restante,
-              cantidad_liberada:     restante,
-              cantidad_reduccion:    0,
-              cantidad_bajas:        0,
-              cantidad_neg_leche:    0,
-              cantidad_transitorios: 0,
-              cantidad_final:        restante,
-            });
-          }
+          // Si naranja + negra no suma el total, el restante NO se despacha.
+          // El despachador debe asignar explícitamente cada color.
         } else {
           zonas.push({
             programacionId:        id,
@@ -532,7 +518,7 @@ const UI_CARGUE = (() => {
                 <!-- 1. Separación naranja / negra -->
                 <div style="background:#FFF7ED;border:1px solid #FDBA74;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
                   <div style="font-size:.72rem;font-weight:800;color:#9A3412;margin-bottom:.4rem">
-                    🟠 Naranja y negra <span style="font-weight:500;color:#B45309">(opcional)</span>
+                    🟠 Naranja y negra <span style="font-weight:500;color:#B45309">— solo se despacha lo que indiques aquí</span>
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.35rem">
                     <div>
