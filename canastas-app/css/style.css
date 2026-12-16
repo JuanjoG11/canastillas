@@ -1525,7 +1525,7 @@ hr.divider { border: none; border-top: 2px solid var(--border); margin: 1.25rem 
 .btn-success:hover { background: #077A44; }
 
 /* ─── Drawer genérico: usar el existente pero asegurar z-index ─────────────── */
-#drawer-overlay { z-index: 200; }
+#drawer-overlay { z-index: 400; }
 
 
 /* ─── Empty state ──────────────────────────────────────────────────────────── */

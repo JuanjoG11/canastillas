@@ -116,7 +116,11 @@ const UI_CARGUE = (() => {
   // FORMULARIO NUEVO CARGUE
   // ═══════════════════════════════════════════════════════
 
+  let _abriendo = false; // evita doble toque
+
   async function abrirFormularioCargue() {
+    if (_abriendo) return;
+    _abriendo = true;
     UI.setLoading(true);
     // Forzar datos frescos al abrir — evita ver vehículos/auxiliares desactualizados en uso simultáneo
     DB.invalidarVehiculos();
@@ -132,10 +136,10 @@ const UI_CARGUE = (() => {
       ]);
     } catch (err) {
       UI.setLoading(false);
+      _abriendo = false;
       UI.toast('Error al abrir cargue: ' + err.message, 'error');
       return;
     }
-    UI.setLoading(false);
 
     // Filtrar auxiliares y vehículos ya ocupados en despachos activos del día
     const despActivos = despachosHoyActivos.filter(d => d.estado === 'en_ruta');
@@ -152,17 +156,21 @@ const UI_CARGUE = (() => {
     const ajustes = {}; // { programacionId: { reduccion, bajas, neg_leche, transitorios } }
 
     // Calcular restantes considerando despachos previos del día
-    const hoy = new Date().toISOString().split('T')[0];
-    const despachosHoy = await DB_CARGUE.getDespachos(hoy);
-    const despActivosIds = despachosHoy
+    // Reutilizar despachosHoyActivos ya cargado — no volver a llamar a la DB
+    const despActivosIds = despachosHoyActivos
       .filter(d => d.estado !== 'anulado')
       .map(d => d.id);
 
-    const yaDesp = {}; // { programacion_id: cantidad_ya_despachada }
-    for (const did of despActivosIds) {
-      const det = await DB_CARGUE.getDespachoDetalle(did);
-      det.forEach(d => {
-        yaDesp[d.programacion_id] = (yaDesp[d.programacion_id] || 0) + (d.cantidad_final || 0);
+    // Cargar todos los detalles EN PARALELO (no en loop secuencial)
+    const yaDesp = {};
+    if (despActivosIds.length) {
+      const todosLosDetalles = await Promise.all(
+        despActivosIds.map(did => DB_CARGUE.getDespachoDetalle(did))
+      );
+      todosLosDetalles.forEach(detalle => {
+        detalle.forEach(d => {
+          yaDesp[d.programacion_id] = (yaDesp[d.programacion_id] || 0) + (d.cantidad_final || 0);
+        });
       });
     }
 
@@ -184,6 +192,10 @@ const UI_CARGUE = (() => {
         });
       } catch (e) { /* no bloquea el flujo */ }
     }
+
+    // Todo cargado — quitar spinner y abrir drawer
+    UI.setLoading(false);
+    _abriendo = false;
 
     await UI.openDrawer('Nuevo cargue', () => `
       <form id="form-cargue" novalidate>
@@ -1012,10 +1024,11 @@ const UI_CARGUE = (() => {
   }
 
   async function anularDespacho(despachoId) {
-    const ok = await UI.showModal({
-      title: 'Anular despacho',
-      body: '¿Seguro que deseas anular este despacho? Las zonas volverán a estado liberada.',
+    const ok = await UI.confirmModal({
+      title:        'Anular despacho',
+      body:         '¿Seguro que deseas anular este despacho? Las zonas volverán a estado liberada.',
       confirmLabel: 'Anular',
+      confirmClass: 'btn btn-danger',
     });
     if (!ok) return;
     UI.setLoading(true);
