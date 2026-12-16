@@ -26,11 +26,11 @@ const AUTH = (() => {
     lider_descargue: ['dashboard', 'mula-alpina'],
     lider_comercial: ['dashboard', 'clientes'],
     jefe_logistico:  ['dashboard', 'tablero-zonas', 'cargue', 'recibo-cuadre',
-                      'faltantes', 'clientes', 'mula-alpina', 'informes'],
-    gestion_humana:  ['dashboard', 'nomina', 'informes'],
+                      'faltantes', 'clientes', 'mula-alpina', 'informes', 'movimientos'],
+    gestion_humana:  ['dashboard', 'nomina', 'informes', 'movimientos'],
     administrador:   ['dashboard', 'importar-programacion', 'tablero-zonas',
                       'cargue', 'recibo-cuadre', 'faltantes', 'mula-alpina',
-                      'clientes', 'nomina', 'informes', 'configuracion'],
+                      'clientes', 'nomina', 'informes', 'movimientos', 'configuracion'],
     lider_proceso:   ['dashboard', 'informes'],
   };
 
@@ -46,6 +46,7 @@ const AUTH = (() => {
     { id: 'clientes',              label: 'Clientes',            icon: '🏢' },
     { id: 'nomina',                label: 'Nómina',              icon: '💰' },
     { id: 'informes',              label: 'Informes',            icon: '📈' },
+    { id: 'movimientos',          label: 'Movimientos',         icon: '🔄' },
     { id: 'mis-actas',             label: 'Mis actas',           icon: '📋' },
     { id: 'configuracion',         label: 'Configuración',       icon: '⚙️' },
   ];

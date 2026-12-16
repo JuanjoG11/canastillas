@@ -247,6 +247,7 @@ const APP = (() => {
       if (seccion === 'mula-alpina')             await UI_MULA.render();
       if (seccion === 'clientes')                await UI_CLIENTES.render();
       if (seccion === 'nomina')                  await UI_FALTANTES.renderNomina();
+      if (seccion === 'movimientos')             await UI_MOVIMIENTOS.render();
       if (seccion === 'informes')                await UI_INFORMES.render();
       if (seccion === 'mis-actas')               await _renderMisActas();
     } catch (err) {
