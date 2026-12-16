@@ -42,7 +42,7 @@ const UI_CARGUE = (() => {
 
     UI.setLoading(true);
     try {
-      const hoy       = new Date().toISOString().split('T')[0];
+      const hoy       = UI.hoyLocal();
       const [despachos, vehiculos, usuarios, auxEntregaAll] = await Promise.all([
         DB_CARGUE.getDespachos(hoy),
         DB.getVehiculos(true),
@@ -126,7 +126,7 @@ const UI_CARGUE = (() => {
     DB.invalidarVehiculos();
     let vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos;
     try {
-      const hoy = new Date().toISOString().split('T')[0];
+      const hoy = UI.hoyLocal();
       [vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos] = await Promise.all([
         DB.getVehiculos(true),
         DB_CARGUE.getAuxiliaresEntrega(true),
@@ -832,7 +832,7 @@ const UI_CARGUE = (() => {
   async function _procesarCargue({ vehiculo, auxDesp, auxEnt1, zonas, tipoMap }) {
     UI.setLoading(true);
     try {
-      const hoy = new Date().toISOString().split('T')[0];
+      const hoy = UI.hoyLocal();
 
       // Crear despacho
       const despacho = await DB_CARGUE.crearDespacho({

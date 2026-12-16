@@ -457,11 +457,12 @@ const APP = (() => {
     if (fechaInput && !fechaInput.value) {
       const manana = new Date();
       manana.setDate(manana.getDate() + 1);
-      fechaInput.value = manana.toISOString().split('T')[0];
+      const m = manana;
+      fechaInput.value = `${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}-${String(m.getDate()).padStart(2,'0')}`;
     }
     const fechaCliInput = document.getElementById('imp-cli-fecha');
     if (fechaCliInput && !fechaCliInput.value) {
-      fechaCliInput.value = fechaInput?.value || new Date().toISOString().split('T')[0];
+      fechaCliInput.value = fechaInput?.value || UI.hoyLocal();
     }
     _bindImportarFacturacionClientes();
 

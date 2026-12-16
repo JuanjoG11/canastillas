@@ -5,6 +5,12 @@
 
 const UI = (() => {
 
+  // Fecha local Colombia (UTC-5) — evita el bug de medianoche UTC
+  function hoyLocal() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
   // ─── Toast ─────────────────────────────────────────────────────────────────
   function toast(message, type = 'info') {
     const container = document.getElementById('toast-container');
@@ -565,6 +571,6 @@ const UI = (() => {
   return {
     toast, showModal, confirmModal, closeModal, setLoading, showSection,
     openDrawer, closeDrawer,
-    renderAuxiliares, showHistorialAuxiliar, escapeHtml,
+    renderAuxiliares, showHistorialAuxiliar, escapeHtml, hoyLocal,
   };
 })();

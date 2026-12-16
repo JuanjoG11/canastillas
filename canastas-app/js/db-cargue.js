@@ -254,23 +254,57 @@ const DB_CARGUE = (() => {
   // ═══════════════════════════════════════════════════════
 
   async function getMulaRegistros() {
-    return (await GET('/mula_alpina?order=fecha_hora.desc&limit=100')) || [];
+    return (await GET('/mula_alpina?order=fecha_hora.desc&limit=200')) || [];
   }
 
-  async function registrarMula({ sentido, tipo_id, cantidad, conductor_nombre, conductor_cedula, placa_mula, foto_formato_url, firma_lider_url, firma_conductor_url }) {
+  async function registrarMula({ sentido, numero_factura, grandes, medianas, pequenas, conductor_nombre, conductor_cedula, placa_mula, foto_soporte, foto_formato_url, firma_lider_url, firma_conductor_url }) {
     const data = await POST('/mula_alpina', {
       sentido,
-      tipo_id,
-      cantidad:           parseInt(cantidad, 10),
-      conductor_nombre,
-      conductor_cedula,
-      placa_mula,
-      foto_formato_url:   foto_formato_url   || null,
-      firma_lider_url:    firma_lider_url    || null,
+      numero_factura:      numero_factura     || null,
+      grandes:             parseInt(grandes  || 0, 10),
+      medianas:            parseInt(medianas || 0, 10),
+      pequenas:            parseInt(pequenas || 0, 10),
+      // compatibilidad con campos viejos
+      tipo_id:             'grande',
+      cantidad:            parseInt(grandes  || 0, 10),
+      conductor_nombre:    conductor_nombre   || null,
+      conductor_cedula:    conductor_cedula   || null,
+      placa_mula:          placa_mula         || null,
+      foto_soporte:        foto_soporte       || null,
+      foto_formato_url:    foto_formato_url   || null,
+      firma_lider_url:     firma_lider_url    || null,
       firma_conductor_url: firma_conductor_url || null,
-      lider_id:           AUTH.getCurrentUserId(),
+      lider_id:            AUTH.getCurrentUserId(),
     });
+    // Actualizar inventario bodega
+    const factor = sentido === 'recibo' ? 1 : -1;
+    await _actualizarInventario(
+      factor * parseInt(grandes  || 0, 10),
+      factor * parseInt(medianas || 0, 10),
+      factor * parseInt(pequenas || 0, 10)
+    );
     return first(data);
+  }
+
+  async function _actualizarInventario(deltaGrandes, deltaMedianas, deltaPequenas) {
+    try {
+      // Leer inventario actual
+      const inv = await GET('/inventario_bodega?id=eq.main');
+      const actual = (inv && inv[0]) ? inv[0] : { grandes: 0, medianas: 0, pequenas: 0 };
+      await api('PATCH', '/inventario_bodega?id=eq.main', {
+        grandes:    (actual.grandes  || 0) + deltaGrandes,
+        medianas:   (actual.medianas || 0) + deltaMedianas,
+        pequenas:   (actual.pequenas || 0) + deltaPequenas,
+        updated_at: new Date().toISOString(),
+      }, { Prefer: 'return=representation' });
+    } catch (e) {
+      console.warn('inventario_bodega update failed:', e);
+    }
+  }
+
+  async function getInventarioBodega() {
+    const data = await GET('/inventario_bodega?id=eq.main');
+    return (data && data[0]) ? data[0] : { grandes: 0, medianas: 0, pequenas: 0, estibas: 0 };
   }
 
   // ═══════════════════════════════════════════════════════
@@ -317,7 +351,7 @@ const DB_CARGUE = (() => {
     getClientes, getClienteById, crearCliente, actualizarCliente,
     getKardexCliente, agregarKardex,
     // mula
-    getMulaRegistros, registrarMula,
+    getMulaRegistros, registrarMula, getInventarioBodega,
     // actas
     crearActa, generarConsecutivo,
   };

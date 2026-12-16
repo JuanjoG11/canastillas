@@ -312,7 +312,7 @@ const UI_FALTANTES = (() => {
       const ws  = XLSX.utils.json_to_sheet(rows);
       const wb  = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Faltantes');
-      XLSX.writeFile(wb, `faltantes_nomina_${new Date().toISOString().split('T')[0]}.xlsx`);
+      XLSX.writeFile(wb, `faltantes_nomina_${UI.hoyLocal()}.xlsx`);
       UI.toast('Excel descargado', 'success');
     } catch (err) {
       UI.toast('Error al exportar: ' + err.message, 'error');

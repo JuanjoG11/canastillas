@@ -15,14 +15,23 @@ const UI_CUADRE = (() => {
 
     UI.setLoading(true);
     try {
-      const hoy       = new Date().toISOString().split('T')[0];
-      const [despachos, usuarios, auxEntregaAll] = await Promise.all([
+      const hoy = UI.hoyLocal();
+      // Traer despachos de hoy + cualquier despacho en_ruta de días anteriores (rutas viajeras)
+      const [despachosHoy, despachosEnRutaAnt, usuarios, auxEntregaAll] = await Promise.all([
         DB_CARGUE.getDespachos(hoy),
+        DB.api('GET', `/despachos?estado=eq.en_ruta&fecha_operacion=lt.${hoy}&order=created_at.desc`),
         DB.getUsuarios(),
         DB_CARGUE.getAuxiliaresEntrega(false),
       ]);
-      const enRuta    = despachos.filter(d => d.estado === 'en_ruta');
-      const cerrados  = despachos.filter(d => d.estado !== 'en_ruta');
+
+      // Unir: primero los de hoy, luego los viajeros de días anteriores
+      const despachos = [
+        ...despachosHoy,
+        ...(despachosEnRutaAnt || []).filter(d => !despachosHoy.find(h => h.id === d.id)),
+      ];
+
+      const enRuta   = despachos.filter(d => d.estado === 'en_ruta');
+      const cerrados = despachos.filter(d => d.estado !== 'en_ruta');
       const auxMap    = {};
       usuarios.forEach(u => { auxMap[u.id] = u.nombre; });
       auxEntregaAll.forEach(a => { auxMap[a.id] = a.nombre; });
@@ -34,12 +43,16 @@ const UI_CUADRE = (() => {
         html += enRuta.map(d => {
           const nombreAux = auxMap[d.aux_entrega_1_id] || 'Sin auxiliar';
           const placaInfo = (d.vehiculo_placa && d.vehiculo_placa !== 'N/A') ? ` · ${d.vehiculo_placa}` : '';
+          const esViajera = d.fecha_operacion < hoy;
+          const fechaLabel = esViajera
+            ? ` · <span style="color:var(--warning);font-weight:700">🌙 Viajera — salió ${d.fecha_operacion.split('-').reverse().join('/')}</span>`
+            : '';
           return `
-          <div class="card" style="margin-bottom:.875rem;border-left:4px solid var(--warning)">
+          <div class="card" style="margin-bottom:.875rem;border-left:4px solid ${esViajera ? '#F59E0B' : 'var(--warning)'}">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
               <div>
                 <div style="font-size:1.05rem;font-weight:800">${UI.escapeHtml(nombreAux)}</div>
-                <div class="text-muted text-sm">En ruta${UI.escapeHtml(placaInfo)}</div>
+                <div class="text-muted text-sm">En ruta${UI.escapeHtml(placaInfo)}${fechaLabel}</div>
               </div>
               <button class="btn btn-primary btn-sm" onclick="UI_CUADRE.abrirCuadre('${d.id}')">
                 Registrar cuadre

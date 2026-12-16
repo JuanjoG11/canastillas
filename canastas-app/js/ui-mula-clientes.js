@@ -1,5 +1,5 @@
 /**
- * ui-mula-clientes.js — Fase 6: Mula Alpina + Clientes + Kardex
+ * ui-mula-clientes.js — Mula Alpina (Caliche) + Clientes + Kardex
  * Control de Canastillas TYM
  */
 
@@ -13,7 +13,7 @@ const UI_MULA = (() => {
     const btnMula = document.getElementById('btn-nueva-mula');
     if (btnMula) {
       btnMula.classList.toggle('hidden', !puedeRegistrar);
-      if (puedeRegistrar && !btnMula._bound) {
+      if (!btnMula._bound) {
         btnMula._bound = true;
         btnMula.addEventListener('click', () => abrirFormulario('recibo'));
       }
@@ -21,58 +21,132 @@ const UI_MULA = (() => {
 
     UI.setLoading(true);
     try {
-      const [registros, tipos] = await Promise.all([
+      const [registros, inv] = await Promise.all([
         DB_CARGUE.getMulaRegistros(),
-        DB.getTipos(),
+        DB_CARGUE.getInventarioBodega(),
       ]);
-      const tipoMap = {};
-      tipos.forEach(t => { tipoMap[t.id] = t; });
 
-      let saldoGrandes = 0, saldoMedianas = 0;
+      // Totales por sentido
+      let tGrandesEnt = 0, tMedianasEnt = 0, tPequenasEnt = 0;
+      let tGrandesSal = 0, tMedianasSal = 0, tPequenasSal = 0;
       registros.forEach(r => {
-        const s = r.sentido === 'recibo' ? 1 : -1;
-        if (r.tipo_id === 'grande')  saldoGrandes  += s * r.cantidad;
-        if (r.tipo_id === 'mediana') saldoMedianas += s * r.cantidad;
+        if (r.sentido === 'recibo') {
+          tGrandesEnt += r.grandes || 0;
+          tMedianasEnt += r.medianas || 0;
+          tPequenasEnt += r.pequenas || 0;
+        } else {
+          tGrandesSal += r.grandes || 0;
+          tMedianasSal += r.medianas || 0;
+          tPequenasSal += r.pequenas || 0;
+        }
       });
 
       let html = '';
+
       if (puedeRegistrar) {
         html += `
           <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
-            <button class="btn btn-primary"   onclick="UI_MULA.abrirFormulario('recibo')">+ Recibo de mula</button>
-            <button class="btn btn-secondary" onclick="UI_MULA.abrirFormulario('devolucion')">Devolucion a mula</button>
+            <button class="btn btn-primary"   onclick="UI_MULA.abrirFormulario('recibo')">📥 Entrada de mula</button>
+            <button class="btn btn-secondary" onclick="UI_MULA.abrirFormulario('despacho')">📤 Salida por mula</button>
           </div>`;
       }
 
+      // KPIs inventario bodega
       html += `
-        <div class="kpi-row" style="margin-bottom:1.25rem">
-          <div class="kpi-card" style="border-left-color:var(--brand)">
-            <div class="kpi-label">Saldo Alpina Grandes</div>
-            <div class="kpi-value">${saldoGrandes}</div>
-            <div class="kpi-sub">pendientes devolucion</div>
+        <div style="margin-bottom:1.25rem">
+          <div style="font-weight:800;font-size:.9rem;color:var(--gray-700);margin-bottom:.6rem">📦 Inventario actual en bodega</div>
+          <div class="kpi-row">
+            <div class="kpi-card" style="border-left-color:#2563eb">
+              <div class="kpi-label">Grandes</div>
+              <div class="kpi-value">${(inv.grandes||0).toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:#7c3aed">
+              <div class="kpi-label">Medianas</div>
+              <div class="kpi-value">${(inv.medianas||0).toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:#059669">
+              <div class="kpi-label">Pequeñas</div>
+              <div class="kpi-value">${(inv.pequenas||0).toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:#D97706">
+              <div class="kpi-label">Estibas</div>
+              <div class="kpi-value">${(inv.estibas||0).toLocaleString()}</div>
+            </div>
           </div>
-          <div class="kpi-card" style="border-left-color:var(--warning)">
-            <div class="kpi-label">Saldo Alpina Medianas</div>
-            <div class="kpi-value">${saldoMedianas}</div>
-            <div class="kpi-sub">pendientes devolucion</div>
+        </div>
+
+        <div style="margin-bottom:1.25rem">
+          <div style="font-weight:800;font-size:.9rem;color:var(--gray-700);margin-bottom:.6rem">🏭 Movimientos mula (acumulado)</div>
+          <div class="kpi-row">
+            <div class="kpi-card" style="border-left-color:var(--success)">
+              <div class="kpi-label">Entradas grandes</div>
+              <div class="kpi-value">${tGrandesEnt.toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:var(--success)">
+              <div class="kpi-label">Entradas medianas</div>
+              <div class="kpi-value">${tMedianasEnt.toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:var(--success)">
+              <div class="kpi-label">Entradas pequeñas</div>
+              <div class="kpi-value">${tPequenasEnt.toLocaleString()}</div>
+            </div>
+          </div>
+          <div class="kpi-row" style="margin-top:.5rem">
+            <div class="kpi-card" style="border-left-color:var(--danger)">
+              <div class="kpi-label">Salidas grandes</div>
+              <div class="kpi-value">${tGrandesSal.toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:var(--danger)">
+              <div class="kpi-label">Salidas medianas</div>
+              <div class="kpi-value">${tMedianasSal.toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:var(--danger)">
+              <div class="kpi-label">Salidas pequeñas</div>
+              <div class="kpi-value">${tPequenasSal.toLocaleString()}</div>
+            </div>
           </div>
         </div>`;
 
       if (!registros.length) {
         html += `<div class="empty-state"><div class="empty-icon">🏭</div><div class="empty-title">Sin registros de mula</div></div>`;
       } else {
-        html += `<div class="table-wrapper"><table class="data-table" style="font-size:.85rem">
-          <thead><tr><th>Fecha</th><th>Sentido</th><th>Tipo</th><th style="text-align:right">Cantidad</th><th>Conductor</th><th>Placa mula</th></tr></thead>
-          <tbody>${registros.map(r => `<tr>
-            <td>${new Date(r.fecha_hora).toLocaleDateString('es-CO')}</td>
-            <td><span class="badge ${r.sentido === 'recibo' ? 'badge-green' : 'badge-blue'}">${r.sentido}</span></td>
-            <td>${UI.escapeHtml(tipoMap[r.tipo_id]?.nombre || r.tipo_id)}</td>
-            <td style="text-align:right;font-weight:700">${r.cantidad}</td>
-            <td>${UI.escapeHtml(r.conductor_nombre)}</td>
-            <td style="font-family:monospace">${UI.escapeHtml(r.placa_mula)}</td>
-          </tr>`).join('')}</tbody>
-        </table></div>`;
+        html += `
+          <div style="font-weight:800;font-size:.9rem;color:var(--gray-700);margin-bottom:.6rem">📋 Historial de movimientos</div>
+          <div class="table-wrapper">
+            <table class="data-table" style="font-size:.82rem">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Factura</th>
+                  <th style="text-align:right">Grandes</th>
+                  <th style="text-align:right">Medianas</th>
+                  <th style="text-align:right">Pequeñas</th>
+                  <th>Placa</th>
+                  <th>Soporte</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${registros.map(r => `
+                  <tr>
+                    <td>${new Date(r.fecha_hora).toLocaleDateString('es-CO')}</td>
+                    <td><span class="badge ${r.sentido === 'recibo' ? 'badge-green' : 'badge-red'}">${r.sentido === 'recibo' ? '📥 Entrada' : '📤 Salida'}</span></td>
+                    <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(r.numero_factura || '—')}</td>
+                    <td style="text-align:right;font-weight:700">${r.grandes || 0}</td>
+                    <td style="text-align:right;font-weight:700">${r.medianas || 0}</td>
+                    <td style="text-align:right;font-weight:700">${r.pequenas || 0}</td>
+                    <td style="font-family:monospace">${UI.escapeHtml(r.placa_mula || '—')}</td>
+                    <td style="text-align:center">
+                      ${r.foto_soporte
+                        ? `<button class="btn-icon" onclick="UI_MULA.verSoporte('${r.id}')" title="Ver soporte">🖼️</button>`
+                        : '—'}
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
       }
+
       bodyEl.innerHTML = html;
     } catch (err) {
       bodyEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div>${UI.escapeHtml(err.message)}</div></div>`;
@@ -81,79 +155,143 @@ const UI_MULA = (() => {
   }
 
   async function abrirFormulario(sentido) {
-    const tipos = (await DB.getTipos()).filter(t => t.dueno === 'Alpina');
-    const label = sentido === 'recibo' ? 'Recibo de mula Alpina' : 'Devolucion a mula Alpina';
+    const esEntrada = sentido === 'recibo';
+    const titulo    = esEntrada ? '📥 Entrada de canastillas — Mula' : '📤 Salida de canastillas — Mula';
 
-    UI.openDrawer(label, () => `
+    UI.openDrawer(titulo, () => `
       <form id="form-mula" novalidate>
+
         <div class="form-group">
-          <label>Tipo de canastilla</label>
-          <select id="m-tipo" class="form-control" required>
-            <option value="">Seleccionar...</option>
-            ${tipos.map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
-          </select>
+          <label>Número de factura <span style="color:var(--danger)">*</span></label>
+          <input id="m-factura" class="form-control form-control-lg" type="text"
+            placeholder="ej. FV-001234" autocapitalize="characters" required />
         </div>
-        <div class="form-group">
-          <label>Cantidad</label>
-          <input id="m-cantidad" class="form-control form-control-lg" type="number" min="1" required />
+
+        <div style="background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:1rem">
+          <div style="font-size:.8rem;font-weight:800;color:var(--gray-700);margin-bottom:.6rem">
+            Cantidad por tipo de canastilla
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
+            <div>
+              <label style="font-size:.75rem;font-weight:700;display:block;margin-bottom:.2rem">Grandes</label>
+              <input id="m-grandes" class="form-control" type="number" min="0" value="0"
+                style="text-align:center;font-size:1.1rem;font-weight:700" />
+            </div>
+            <div>
+              <label style="font-size:.75rem;font-weight:700;display:block;margin-bottom:.2rem">Medianas</label>
+              <input id="m-medianas" class="form-control" type="number" min="0" value="0"
+                style="text-align:center;font-size:1.1rem;font-weight:700" />
+            </div>
+            <div>
+              <label style="font-size:.75rem;font-weight:700;display:block;margin-bottom:.2rem">Pequeñas</label>
+              <input id="m-pequenas" class="form-control" type="number" min="0" value="0"
+                style="text-align:center;font-size:1.1rem;font-weight:700" />
+            </div>
+          </div>
+          <div style="margin-top:.5rem;font-size:.8rem;color:var(--gray-500)">
+            Total: <strong id="m-total-label">0</strong> canastillas
+          </div>
         </div>
-        <div class="form-group">
-          <label>Nombre del conductor</label>
-          <input id="m-conductor" class="form-control" type="text" autocapitalize="words" required />
-        </div>
-        <div class="form-group">
-          <label>Cedula del conductor</label>
-          <input id="m-cedula" class="form-control" type="text" inputmode="numeric" required />
-        </div>
+
         <div class="form-group">
           <label>Placa de la mula</label>
-          <input id="m-placa" class="form-control" type="text" autocapitalize="characters" required />
+          <input id="m-placa" class="form-control" type="text"
+            placeholder="ej. SXF257" autocapitalize="characters" />
         </div>
+
         <div class="form-group">
-          <label>Foto del formato Alpina (opcional)</label>
-          <input id="m-foto" class="form-control" type="file" accept="image/*" capture="environment" />
+          <label>Conductor</label>
+          <input id="m-conductor" class="form-control" type="text"
+            placeholder="Nombre del conductor" autocapitalize="words" />
         </div>
-        <button type="submit" class="btn btn-primary btn-block" style="margin-top:1rem">Continuar a firma</button>
+
+        ${esEntrada ? `
+        <div class="form-group">
+          <label>Foto del soporte / manifiesto <span style="color:var(--danger)">*</span></label>
+          <input id="m-soporte" class="form-control" type="file"
+            accept="image/*" capture="environment" required />
+          <small class="text-muted">Fotografía del manifiesto que entrega el mulero</small>
+        </div>` : ''}
+
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top:1.25rem">
+          ${esEntrada ? '✅ Registrar entrada' : '✅ Registrar salida'}
+        </button>
       </form>`,
     async () => {
-      const tipo      = document.getElementById('m-tipo')?.value;
-      const cantidad  = parseInt(document.getElementById('m-cantidad')?.value || '0', 10);
-      const conductor = document.getElementById('m-conductor')?.value.trim();
-      const cedula    = document.getElementById('m-cedula')?.value.trim();
-      const placa     = document.getElementById('m-placa')?.value.trim().toUpperCase();
-      const fotoFile  = document.getElementById('m-foto')?.files?.[0] || null;
+      const factura   = document.getElementById('m-factura')?.value.trim().toUpperCase();
+      const grandes   = parseInt(document.getElementById('m-grandes')?.value  || '0', 10) || 0;
+      const medianas  = parseInt(document.getElementById('m-medianas')?.value || '0', 10) || 0;
+      const pequenas  = parseInt(document.getElementById('m-pequenas')?.value || '0', 10) || 0;
+      const placa     = document.getElementById('m-placa')?.value.trim().toUpperCase() || null;
+      const conductor = document.getElementById('m-conductor')?.value.trim().toUpperCase() || null;
+      const soporteFile = document.getElementById('m-soporte')?.files?.[0] || null;
 
-      if (!tipo || !cantidad || !conductor || !cedula || !placa) {
-        UI.toast('Completa todos los campos', 'error'); return;
-      }
+      if (!factura) { UI.toast('El número de factura es obligatorio', 'error'); return; }
+      if (grandes + medianas + pequenas === 0) { UI.toast('Ingresa al menos una canastilla', 'error'); return; }
+      if (esEntrada && !soporteFile) { UI.toast('La foto del soporte es obligatoria', 'error'); return; }
 
-      const fotoFormato = fotoFile ? await _comprimirImagen(fotoFile) : null;
-      UI.closeDrawer();
-
-      const firmaLider     = await FIRMA.solicitarFirma(AUTH.getCurrentUser() || 'Lider', 'salida', label);
-      const firmaConductor = await FIRMA.solicitarFirma(conductor, 'entrada', label);
+      const fotoSoporte = soporteFile ? await _comprimirImagen(soporteFile) : null;
 
       UI.setLoading(true);
       try {
         await DB_CARGUE.registrarMula({
-          sentido, tipo_id: tipo, cantidad,
-          conductor_nombre:    conductor.toUpperCase(),
-          conductor_cedula:    cedula,
+          sentido,
+          numero_factura:  factura,
+          grandes,
+          medianas,
+          pequenas,
+          conductor_nombre:    conductor,
+          conductor_cedula:    null,
           placa_mula:          placa,
-          foto_formato_url:    fotoFormato,
-          firma_lider_url:     firmaLider     || null,
-          firma_conductor_url: firmaConductor || null,
+          foto_soporte:        fotoSoporte,
+          foto_formato_url:    fotoSoporte,
+          firma_lider_url:     null,
+          firma_conductor_url: null,
         });
-        UI.toast(`${sentido === 'recibo' ? 'Recibo' : 'Devolucion'} registrado`, 'success');
+        UI.toast(`${esEntrada ? 'Entrada' : 'Salida'} registrada — Factura ${factura}`, 'success');
+        UI.closeDrawer();
         await render();
       } catch (err) {
         UI.toast('Error: ' + err.message, 'error');
       }
       UI.setLoading(false);
     });
+
+    // Listener total en tiempo real
+    setTimeout(() => {
+      ['m-grandes','m-medianas','m-pequenas'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', () => {
+          const g = parseInt(document.getElementById('m-grandes')?.value  || '0', 10) || 0;
+          const m = parseInt(document.getElementById('m-medianas')?.value || '0', 10) || 0;
+          const p = parseInt(document.getElementById('m-pequenas')?.value || '0', 10) || 0;
+          const lbl = document.getElementById('m-total-label');
+          if (lbl) lbl.textContent = (g + m + p).toLocaleString();
+        });
+      });
+    }, 100);
   }
 
-  function _comprimirImagen(file, maxWidth = 900) {
+  async function verSoporte(registroId) {
+    UI.setLoading(true);
+    try {
+      const data = await DB.api('GET', `/mula_alpina?id=eq.${encodeURIComponent(registroId)}`);
+      const r = data && data[0];
+      if (!r?.foto_soporte) { UI.toast('Sin soporte fotográfico', 'info'); UI.setLoading(false); return; }
+      UI.openDrawer('Soporte / Manifiesto', () => `
+        <div style="text-align:center">
+          <div style="font-size:.85rem;color:var(--gray-600);margin-bottom:.75rem">
+            Factura: <strong>${UI.escapeHtml(r.numero_factura || '—')}</strong> ·
+            ${new Date(r.fecha_hora).toLocaleDateString('es-CO')}
+          </div>
+          <img src="${r.foto_soporte}" style="max-width:100%;border-radius:var(--radius-sm);border:1px solid var(--border)" />
+        </div>`);
+    } catch (err) {
+      UI.toast('Error: ' + err.message, 'error');
+    }
+    UI.setLoading(false);
+  }
+
+  function _comprimirImagen(file, maxWidth = 1200) {
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = ev => {
@@ -164,7 +302,7 @@ const UI_MULA = (() => {
           canvas.width  = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', 0.72));
+          resolve(canvas.toDataURL('image/jpeg', 0.75));
         };
         img.onerror = () => resolve(null);
         img.src = ev.target.result;
@@ -174,7 +312,7 @@ const UI_MULA = (() => {
     });
   }
 
-  return { render, abrirFormulario };
+  return { render, abrirFormulario, verSoporte };
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════
