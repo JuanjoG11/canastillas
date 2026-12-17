@@ -336,7 +336,7 @@ const UI_MOVIMIENTOS = (() => {
       const mulas = await DB.api('GET', url) || [];
 
       mulas.forEach(m => {
-        const grandes  = m.grandes  || m.cantidad || 0;
+        const grandes  = m.grandes  ?? m.cantidad ?? 0;
         const medianas = m.medianas || 0;
         const pequenas = m.pequenas || 0;
         const partes   = [];
@@ -355,8 +355,8 @@ const UI_MOVIMIENTOS = (() => {
           detalle:    partes.join(' · ') || '—',
           cantidad:   grandes + medianas + pequenas,
           estado:     m.sentido === 'recibo'
-            ? `<span class="badge badge-green">recibo</span>`
-            : `<span class="badge badge-blue">devolución</span>`,
+            ? `<span class="badge badge-green">📥 entrada</span>`
+            : `<span class="badge badge-blue">📤 salida</span>`,
           ref_id:     m.id,
           _raw:       m,
         });

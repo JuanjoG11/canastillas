@@ -62,7 +62,9 @@ const UI_INFORMES = (() => {
     const saldoMula = {};
     (mulaAll || []).forEach(m => {
       const s = m.sentido === 'recibo' ? 1 : -1;
-      saldoMula[m.tipo_id] = (saldoMula[m.tipo_id] || 0) + s * (m.cantidad || 0);
+      saldoMula['grande']  = (saldoMula['grande']  || 0) + s * (m.grandes  || m.cantidad || 0);
+      saldoMula['mediana'] = (saldoMula['mediana'] || 0) + s * (m.medianas || 0);
+      saldoMula['pequena'] = (saldoMula['pequena'] || 0) + s * (m.pequenas || 0);
     });
 
     const cobrados = {};
@@ -106,9 +108,16 @@ const UI_INFORMES = (() => {
     const saldo = {}, recibidas = {}, devueltas = {};
     alpina.forEach(t => { saldo[t.id] = 0; recibidas[t.id] = 0; devueltas[t.id] = 0; });
     registros.forEach(r => {
-      if (!saldo.hasOwnProperty(r.tipo_id)) return;
-      if (r.sentido === 'recibo') { saldo[r.tipo_id] += r.cantidad; recibidas[r.tipo_id] += r.cantidad; }
-      else                        { saldo[r.tipo_id] -= r.cantidad; devueltas[r.tipo_id] += r.cantidad; }
+      const parTipo = [
+        ['grande',  r.grandes  || r.cantidad || 0],
+        ['mediana', r.medianas || 0],
+        ['pequena', r.pequenas || 0],
+      ];
+      parTipo.forEach(([tipoId, cant]) => {
+        if (!saldo.hasOwnProperty(tipoId)) return;
+        if (r.sentido === 'recibo') { saldo[tipoId] += cant; recibidas[tipoId] += cant; }
+        else                        { saldo[tipoId] -= cant; devueltas[tipoId] += cant; }
+      });
     });
 
     el.innerHTML = `<div class="card">
@@ -132,16 +141,16 @@ const UI_INFORMES = (() => {
       <div class="card-title">Historial</div>
       <div class="table-wrapper" style="max-height:280px;overflow-y:auto">
         <table class="data-table" style="font-size:.8rem"><thead><tr>
-          <th>Fecha</th><th>Sentido</th><th>Tipo</th>
-          <th style="text-align:right">Cantidad</th><th>Conductor</th><th>Placa</th>
+          <th>Fecha</th><th>Sentido</th><th>Factura</th>
+          <th style="text-align:right">G / M / P</th><th>Conductor</th><th>Placa</th>
         </tr></thead>
         <tbody>${registros.map(r => `<tr>
           <td>${new Date(r.fecha_hora).toLocaleDateString('es-CO')}</td>
-          <td><span class="badge ${r.sentido === 'recibo' ? 'badge-green' : 'badge-blue'}">${r.sentido}</span></td>
-          <td>${UI.escapeHtml(tipoMap[r.tipo_id]?.nombre || r.tipo_id)}</td>
-          <td style="text-align:right">${r.cantidad}</td>
-          <td>${UI.escapeHtml(r.conductor_nombre)}</td>
-          <td>${UI.escapeHtml(r.placa_mula)}</td>
+          <td><span class="badge ${r.sentido === 'recibo' ? 'badge-green' : 'badge-blue'}">${r.sentido === 'recibo' ? 'entrada' : 'salida'}</span></td>
+          <td style="font-family:monospace;font-weight:700">${UI.escapeHtml(r.numero_factura || '—')}</td>
+          <td style="text-align:right;font-weight:700">${r.grandes ?? (r.cantidad || 0)} / ${r.medianas || 0} / ${r.pequenas || 0}</td>
+          <td>${UI.escapeHtml(r.conductor_nombre || '—')}</td>
+          <td>${UI.escapeHtml(r.placa_mula || '—')}</td>
         </tr>`).join('')}</tbody></table>
       </div>
     </div>`;

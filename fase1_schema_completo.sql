@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS auditoria            CASCADE;
 DROP TABLE IF EXISTS movimientos          CASCADE;
 DROP TABLE IF EXISTS actas                CASCADE;
 DROP TABLE IF EXISTS mula_alpina          CASCADE;
+DROP TABLE IF EXISTS inventario_bodega     CASCADE;
 DROP TABLE IF EXISTS kardex_cliente       CASCADE;
 DROP TABLE IF EXISTS faltantes            CASCADE;
 DROP TABLE IF EXISTS cuadre_detalle       CASCADE;
@@ -350,12 +351,18 @@ CREATE INDEX IF NOT EXISTS idx_kardex_tipo    ON kardex_cliente(tipo_id);
 CREATE TABLE IF NOT EXISTS mula_alpina (
   id                  TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   fecha_hora          TIMESTAMPTZ NOT NULL DEFAULT now(),
-  sentido             TEXT NOT NULL CHECK (sentido IN ('recibo','devolucion')),
-  tipo_id             TEXT NOT NULL REFERENCES tipos_canastilla(id),
-  cantidad            INTEGER NOT NULL CHECK (cantidad > 0),
-  conductor_nombre    TEXT NOT NULL,
-  conductor_cedula    TEXT NOT NULL,
-  placa_mula          TEXT NOT NULL,
+  sentido             TEXT NOT NULL CHECK (sentido IN ('recibo','despacho','devolucion')),
+  numero_factura      TEXT,
+  grandes             INTEGER NOT NULL DEFAULT 0 CHECK (grandes   >= 0),
+  medianas            INTEGER NOT NULL DEFAULT 0 CHECK (medianas  >= 0),
+  pequenas            INTEGER NOT NULL DEFAULT 0 CHECK (pequenas  >= 0),
+  -- compatibilidad con informes antiguos
+  tipo_id             TEXT REFERENCES tipos_canastilla(id),
+  cantidad            INTEGER NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
+  conductor_nombre    TEXT,
+  conductor_cedula    TEXT,
+  placa_mula          TEXT,
+  foto_soporte        TEXT,
   foto_formato_url    TEXT,
   firma_lider_url     TEXT,
   firma_conductor_url TEXT,
@@ -366,6 +373,19 @@ CREATE TABLE IF NOT EXISTS mula_alpina (
 
 CREATE INDEX IF NOT EXISTS idx_mula_fecha   ON mula_alpina(fecha_hora);
 CREATE INDEX IF NOT EXISTS idx_mula_sentido ON mula_alpina(sentido);
+
+-- ─── 17b. INVENTARIO DE BODEGA ───────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS inventario_bodega (
+  id         TEXT PRIMARY KEY DEFAULT 'main',
+  grandes    INTEGER NOT NULL DEFAULT 0 CHECK (grandes   >= 0),
+  medianas   INTEGER NOT NULL DEFAULT 0 CHECK (medianas  >= 0),
+  pequenas   INTEGER NOT NULL DEFAULT 0 CHECK (pequenas  >= 0),
+  estibas    INTEGER NOT NULL DEFAULT 0 CHECK (estibas   >= 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO inventario_bodega (id) VALUES ('main') ON CONFLICT (id) DO NOTHING;
 
 -- ─── 18. ACTAS ───────────────────────────────────────────────────────────────
 
@@ -453,6 +473,7 @@ ALTER TABLE cuadre_detalle       DISABLE ROW LEVEL SECURITY;
 ALTER TABLE faltantes            DISABLE ROW LEVEL SECURITY;
 ALTER TABLE kardex_cliente       DISABLE ROW LEVEL SECURITY;
 ALTER TABLE mula_alpina          DISABLE ROW LEVEL SECURITY;
+ALTER TABLE inventario_bodega     DISABLE ROW LEVEL SECURITY;
 ALTER TABLE actas                DISABLE ROW LEVEL SECURITY;
 ALTER TABLE movimientos          DISABLE ROW LEVEL SECURITY;
 ALTER TABLE parametros           DISABLE ROW LEVEL SECURITY;
@@ -478,6 +499,7 @@ GRANT ALL ON cuadre_detalle       TO anon;
 GRANT ALL ON faltantes            TO anon;
 GRANT ALL ON kardex_cliente       TO anon;
 GRANT ALL ON mula_alpina          TO anon;
+GRANT ALL ON inventario_bodega     TO anon;
 GRANT ALL ON actas                TO anon;
 GRANT ALL ON movimientos          TO anon;
 GRANT ALL ON parametros           TO anon;

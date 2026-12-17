@@ -261,19 +261,31 @@ const DB_CARGUE = (() => {
   }
 
   async function registrarMula({ sentido, numero_factura, grandes, medianas, pequenas, conductor_nombre, conductor_cedula, placa_mula, foto_soporte, foto_formato_url, firma_lider_url, firma_conductor_url }) {
+    const g = parseInt(grandes  || 0, 10);
+    const m = parseInt(medianas || 0, 10);
+    const p = parseInt(pequenas || 0, 10);
+
+    // Validar contra inventario disponible antes de registrar una salida
+    if (sentido !== 'recibo') {
+      const inv = await getInventarioBodega();
+      if (g > (inv.grandes || 0) || m > (inv.medianas || 0) || p > (inv.pequenas || 0)) {
+        throw new Error(`Inventario insuficiente en bodega: hay ${inv.grandes || 0} grandes, ${inv.medianas || 0} medianas y ${inv.pequenas || 0} pequeñas`);
+      }
+    }
+
     const data = await POST('/mula_alpina', {
       sentido,
       numero_factura:      numero_factura     || null,
-      grandes:             parseInt(grandes  || 0, 10),
-      medianas:            parseInt(medianas || 0, 10),
-      pequenas:            parseInt(pequenas || 0, 10),
-      // compatibilidad con campos viejos
+      grandes:             g,
+      medianas:            m,
+      pequenas:            p,
+      // compatibilidad con informes antiguos
       tipo_id:             'grande',
-      cantidad:            parseInt(grandes  || 0, 10),
+      cantidad:            g,
       conductor_nombre:    conductor_nombre   || null,
       conductor_cedula:    conductor_cedula   || null,
       placa_mula:          placa_mula         || null,
-      foto_soporte:        foto_soporte       || null,
+      foto_soporte:        foto_soporte        || null,
       foto_formato_url:    foto_formato_url   || null,
       firma_lider_url:     firma_lider_url    || null,
       firma_conductor_url: firma_conductor_url || null,
@@ -282,27 +294,29 @@ const DB_CARGUE = (() => {
     // Actualizar inventario bodega
     const factor = sentido === 'recibo' ? 1 : -1;
     await _actualizarInventario(
-      factor * parseInt(grandes  || 0, 10),
-      factor * parseInt(medianas || 0, 10),
-      factor * parseInt(pequenas || 0, 10)
+      factor * g,
+      factor * m,
+      factor * p
     );
     return first(data);
   }
 
   async function _actualizarInventario(deltaGrandes, deltaMedianas, deltaPequenas) {
-    try {
-      // Leer inventario actual
-      const inv = await GET('/inventario_bodega?id=eq.main');
-      const actual = (inv && inv[0]) ? inv[0] : { grandes: 0, medianas: 0, pequenas: 0 };
-      await api('PATCH', '/inventario_bodega?id=eq.main', {
-        grandes:    (actual.grandes  || 0) + deltaGrandes,
-        medianas:   (actual.medianas || 0) + deltaMedianas,
-        pequenas:   (actual.pequenas || 0) + deltaPequenas,
-        updated_at: new Date().toISOString(),
-      }, { Prefer: 'return=representation' });
-    } catch (e) {
-      console.warn('inventario_bodega update failed:', e);
+    // Leer inventario actual
+    const inv  = await GET('/inventario_bodega?id=eq.main');
+    const actual = (inv && inv[0]) ? inv[0] : { grandes: 0, medianas: 0, pequenas: 0 };
+    const nGrandes  = (actual.grandes  || 0) + deltaGrandes;
+    const nMedianas = (actual.medianas || 0) + deltaMedianas;
+    const nPequenas = (actual.pequenas || 0) + deltaPequenas;
+    if (nGrandes < 0 || nMedianas < 0 || nPequenas < 0) {
+      throw new Error('El inventario de bodega no puede quedar en negativo');
     }
+    await api('PATCH', '/inventario_bodega?id=eq.main', {
+      grandes:    nGrandes,
+      medianas:   nMedianas,
+      pequenas:   nPequenas,
+      updated_at: new Date().toISOString(),
+    }, { Prefer: 'return=representation' });
   }
 
   async function getInventarioBodega() {

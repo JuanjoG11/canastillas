@@ -43,14 +43,69 @@ const UI_CARGUE = (() => {
     UI.setLoading(true);
     try {
       const hoy       = UI.hoyLocal();
-      const [despachos, vehiculos, usuarios, auxEntregaAll] = await Promise.all([
+      const [despachos, vehiculos, usuarios, auxEntregaAll, zonasBodegaPrev] = await Promise.all([
         DB_CARGUE.getDespachos(hoy),
         DB.getVehiculos(true),
         DB.getUsuarios(true),
         DB_CARGUE.getAuxiliaresEntrega(false),
+        DB.api('GET', `/programacion_zona?estado=in.(liberada,con_novedad)&fecha_operacion=lt.${hoy}&order=fecha_operacion.desc,zona.asc`).catch(() => []),
       ]);
 
       let html = '';
+
+      if (zonasBodegaPrev && zonasBodegaPrev.length) {
+        const [tipos, verifsPrev] = await Promise.all([
+          DB.getTipos(),
+          DB.api('GET', `/verificaciones?programacion_id=in.(${zonasBodegaPrev.map(z => encodeURIComponent(z.id)).join(',')})&order=fecha_hora.desc`).catch(() => []),
+        ]);
+        const tipoMapPrev = {};
+        tipos.forEach(t => { tipoMapPrev[t.id] = t; });
+        const verifMapPrev = {};
+        (verifsPrev || []).forEach(v => {
+          if (!verifMapPrev[v.programacion_id]) verifMapPrev[v.programacion_id] = v;
+        });
+
+        const itemsBodega = zonasBodegaPrev.map(z => {
+          const v = verifMapPrev[z.id];
+          const cantSust = (v?.es_sustitucion && (v?.cant_sustitucion || 0) > 0) ? v.cant_sustitucion : 0;
+          const cantDisp = Math.max(0, z.cantidad_programada - cantSust);
+          return { ...z, cantDisp };
+        }).filter(z => z.cantDisp > 0);
+
+        if (itemsBodega.length) {
+          const totalBodega = itemsBodega.reduce((s, z) => s + z.cantDisp, 0);
+          html += `
+            <div class="card" style="margin-bottom:1rem;border:1px solid #F59E0B;background:#FFFBEB">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem">
+                <div>
+                  <div style="font-weight:800;font-size:.95rem;color:#92400E">
+                    📦 En bodega (días anteriores) — ${itemsBodega.length} zona(s) · ${totalBodega} uds.
+                  </div>
+                  <div style="font-size:.78rem;color:#B45309">
+                    Zonas liberadas que no salieron en su día y siguen disponibles para despachar.
+                  </div>
+                </div>
+                ${puedeCrear
+                  ? `<button type="button" class="btn btn-primary btn-sm" onclick="UI_CARGUE.abrirFormularioCargue()">Despachar</button>`
+                  : ''}
+              </div>
+              <div style="display:flex;flex-direction:column;gap:.35rem;max-height:180px;overflow-y:auto">
+                ${itemsBodega.map(z => {
+                  const t = tipoMapPrev[z.tipo_id] || {};
+                  const fechaFmt = String(z.fecha_operacion || '').split('-').reverse().join('/');
+                  return `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.35rem .55rem;background:#fff;border:1px solid #FDE68A;border-radius:var(--radius-sm);font-size:.82rem">
+                      <div>
+                        <span style="font-size:.72rem;background:#FEF3C7;color:#92400E;padding:.1rem .35rem;border-radius:4px;font-weight:700;margin-right:.35rem">${UI.escapeHtml(fechaFmt)}</span>
+                        <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)}
+                      </div>
+                      <strong style="color:#92400E">${z.cantDisp} uds.</strong>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>`;
+        }
+      }
 
       if (!despachos.length) {
         html += `
@@ -152,26 +207,43 @@ const UI_CARGUE = (() => {
     const tipoMap = {};
     tipos.forEach(t => { tipoMap[t.id] = t; });
 
-    const auxEntrega = auxDisponibles;
+    const auxEntrega = [{ id: 'NO_APLICA', nombre: 'NO APLICA' }, ...auxDisponibles];
     const ajustes = {}; // { programacionId: { reduccion, bajas, neg_leche, transitorios } }
 
-    // Calcular restantes considerando despachos previos del día
-    // Reutilizar despachosHoyActivos ya cargado — no volver a llamar a la DB
-    const despActivosIds = despachosHoyActivos
-      .filter(d => d.estado !== 'anulado')
-      .map(d => d.id);
-
-    // Cargar todos los detalles EN PARALELO (no en loop secuencial)
+    // Calcular restantes considerando despachos previos (de hoy o días anteriores)
     const yaDesp = {};
-    if (despActivosIds.length) {
-      const todosLosDetalles = await Promise.all(
-        despActivosIds.map(did => DB_CARGUE.getDespachoDetalle(did))
+    if (zonasLib.length) {
+      const ids = zonasLib.map(z => z.id);
+      const despachosNoAnulados = new Set(
+        despachosHoyActivos.filter(d => d.estado !== 'anulado').map(d => d.id)
       );
-      todosLosDetalles.forEach(detalle => {
-        detalle.forEach(d => {
-          yaDesp[d.programacion_id] = (yaDesp[d.programacion_id] || 0) + (d.cantidad_final || 0);
+      const despachosAnulados = new Set(
+        despachosHoyActivos.filter(d => d.estado === 'anulado').map(d => d.id)
+      );
+      try {
+        const todosLosDetalles = await DB.api('GET',
+          `/despacho_detalle?programacion_id=in.(${ids.map(i => encodeURIComponent(i)).join(',')})&select=programacion_id,cantidad_final,despacho_id`
+        );
+        const idsDesconocidos = [...new Set(
+          (todosLosDetalles || [])
+            .map(d => d.despacho_id)
+            .filter(did => did && !despachosNoAnulados.has(did) && !despachosAnulados.has(did))
+        )];
+        if (idsDesconocidos.length) {
+          const despPrev = await DB.api('GET',
+            `/despachos?id=in.(${idsDesconocidos.map(i => encodeURIComponent(i)).join(',')})&select=id,estado`
+          );
+          (despPrev || []).forEach(d => {
+            if (d.estado === 'anulado') despachosAnulados.add(d.id);
+            else despachosNoAnulados.add(d.id);
+          });
+        }
+        (todosLosDetalles || []).forEach(d => {
+          if (!despachosAnulados.has(d.despacho_id)) {
+            yaDesp[d.programacion_id] = (yaDesp[d.programacion_id] || 0) + (d.cantidad_final || 0);
+          }
         });
-      });
+      } catch (e) { /* si falla, no bloquea el flujo */ }
     }
 
     // Cargar verificaciones de las zonas para descontar sustituciones y mostrar novedades de reemplazo
@@ -199,6 +271,48 @@ const UI_CARGUE = (() => {
       };
     }).filter(z => z.cantidad_programada > 0);
 
+    const zonasHoy    = zonasLib.filter(z => !z.fecha_operacion || z.fecha_operacion >= hoy);
+    const zonasBodega = zonasLib.filter(z => z.fecha_operacion && z.fecha_operacion < hoy);
+
+    function _renderZonaCheckbox(z, mostrarFecha) {
+      const t = tipoMap[z.tipo_id] || {};
+      const verif = verifMap[z.id];
+      const tieneNovedad = z.estado === 'con_novedad';
+      const esReemplazo  = verif?.tipo_novedad === 'reemplazo';
+      const tipoReemplLabel = esReemplazo && verif?.descripcion_novedad
+        ? verif.descripcion_novedad.match(/Reemplazo con:\s*([^.]+)/)?.[1]?.trim() || ''
+        : '';
+      const badgeFecha = mostrarFecha && z.fecha_operacion
+        ? `<span style="font-size:.7rem;background:#FEF3C7;color:#92400E;padding:.1rem .35rem;border-radius:4px;font-weight:700;margin-right:.3rem">${UI.escapeHtml(String(z.fecha_operacion).split('-').reverse().slice(0,2).join('/'))}</span>`
+        : '';
+      const badgeEstado = tieneNovedad
+        ? `<span style="font-size:.7rem;background:#FEF3C7;color:#92400E;padding:.1rem .4rem;border-radius:4px;font-weight:700;margin-left:.35rem">⚠️ Con novedad</span>`
+        : '';
+      const cantSust = (verif?.es_sustitucion && (verif?.cant_sustitucion || 0) > 0)
+        ? verif.cant_sustitucion
+        : 0;
+      const badgeSust = cantSust > 0
+        ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 Sust. −${cantSust}</span>`
+        : '';
+      const infoReemplazo = esReemplazo && tipoReemplLabel
+        ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 ${UI.escapeHtml(tipoReemplLabel)}</span>`
+        : '';
+      const otrasNovedades = tieneNovedad && verif?.descripcion_novedad && !esReemplazo
+        ? `<div style="font-size:.72rem;color:#92400E;margin-top:.15rem;padding-left:1.4rem">${UI.escapeHtml(verif.descripcion_noved)}</div>`
+        : '';
+      return `<label class="checkbox-label" style="flex-direction:column;align-items:flex-start">
+        <div>
+          <input type="checkbox" name="zonas" value="${z.id}"
+            data-zona="${UI.escapeHtml(z.zona)}" data-tipo="${UI.escapeHtml(z.tipo_id)}"
+            data-cantidad="${z.cantidad_programada}"
+            data-novedad="${tieneNovedad ? '1' : '0'}"
+            data-tipo-reemplazo="${UI.escapeHtml(esReemplazo && verif?.descripcion_novedad ? (verif.descripcion_noved.match(/Reemplazo con:\s*([^\s.]+(?:\s+[^\s.]+)*)/)?.[1]?.trim().toLowerCase().replace(/ /g,'_').replace(/·.*/,'').trim() || '') : '')}" />
+          ${badgeFecha}<strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.${badgeEstado}${badgeSust}${infoReemplazo}
+        </div>
+        ${otrasNovedades}
+      </label>`;
+    }
+
     // Todo cargado — quitar spinner y abrir drawer
     UI.setLoading(false);
     _abriendo = false;
@@ -225,52 +339,24 @@ const UI_CARGUE = (() => {
         </div>
 
         <div class="form-group">
-          <label>Zonas a cargar</label>
-          ${zonasLib.length === 0
-            ? '<p class="text-muted text-sm">No hay zonas liberadas ni con novedad. El despachador debe verificar primero.</p>'
-            : `<div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
-                ${zonasLib.map(z => {
-                  const t = tipoMap[z.tipo_id] || {};
-                  const verif = verifMap[z.id];
-                  const tieneNovedad = z.estado === 'con_novedad';
-                  // Detectar si la novedad es un reemplazo
-                  const esReemplazo  = verif?.tipo_novedad === 'reemplazo';
-                  const tipoReemplLabel = esReemplazo && verif?.descripcion_novedad
-                    ? verif.descripcion_novedad.match(/Reemplazo con:\s*([^.]+)/)?.[1]?.trim() || ''
-                    : '';
-                  // Badge de estado
-                  const badgeEstado = tieneNovedad
-                    ? `<span style="font-size:.7rem;background:#FEF3C7;color:#92400E;padding:.1rem .4rem;border-radius:4px;font-weight:700;margin-left:.35rem">⚠️ Con novedad</span>`
-                    : '';
-                  // Badge de sustitución descontada
-                  const cantSust = (verif?.es_sustitucion && (verif?.cant_sustitucion || 0) > 0)
-                    ? verif.cant_sustitucion
-                    : 0;
-                  const badgeSust = cantSust > 0
-                    ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 Sust. −${cantSust}</span>`
-                    : '';
-                  // Info de reemplazo
-                  const infoReemplazo = esReemplazo && tipoReemplLabel
-                    ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 ${UI.escapeHtml(tipoReemplLabel)}</span>`
-                    : '';
-                  // Info de descripción de novedad adicional
-                  const otrasNovedades = tieneNovedad && verif?.descripcion_novedad && !esReemplazo
-                    ? `<div style="font-size:.72rem;color:#92400E;margin-top:.15rem;padding-left:1.4rem">${UI.escapeHtml(verif.descripcion_novedad)}</div>`
-                    : '';
-                  return `<label class="checkbox-label" style="flex-direction:column;align-items:flex-start">
-                    <div>
-                      <input type="checkbox" name="zonas" value="${z.id}"
-                        data-zona="${UI.escapeHtml(z.zona)}" data-tipo="${UI.escapeHtml(z.tipo_id)}"
-                        data-cantidad="${z.cantidad_programada}"
-                        data-novedad="${tieneNovedad ? '1' : '0'}"
-                        data-tipo-reemplazo="${UI.escapeHtml(esReemplazo && verif?.descripcion_novedad ? (verif.descripcion_novedad.match(/Reemplazo con:\s*([^\s.]+(?:\s+[^\s.]+)*)/)?.[1]?.trim().toLowerCase().replace(/ /g,'_').replace(/·.*/,'').trim() || '') : '')}" />
-                      <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.${badgeEstado}${badgeSust}${infoReemplazo}
-                    </div>
-                    ${otrasNovedades}
-                  </label>`;
-                }).join('')}
+          <label>Zonas de hoy</label>
+          ${zonasHoy.length === 0
+            ? '<p class="text-muted text-sm">No hay zonas de hoy liberadas ni con novedad.</p>'
+            : `<div style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem">
+                ${zonasHoy.map(z => _renderZonaCheckbox(z, false)).join('')}
               </div>`}
         </div>
+
+        ${zonasBodega.length > 0 ? `
+        <div class="form-group" style="background:#FFFBEB;border:1px solid #F59E0B;border-radius:var(--radius-sm);padding:.65rem .75rem">
+          <label style="color:#92400E;margin-bottom:.2rem">📦 En bodega (días anteriores)</label>
+          <div style="font-size:.75rem;color:#B45309;margin-bottom:.45rem">
+            Zonas que no salieron en su día y quedaron en bodega:
+          </div>
+          <div style="max-height:170px;overflow-y:auto;background:#fff;border:1px solid #FDE68A;border-radius:var(--radius-sm);padding:.5rem">
+            ${zonasBodega.map(z => _renderZonaCheckbox(z, true)).join('')}
+          </div>
+        </div>` : ''}
 
         <div id="c-zonas-detalle"></div>
 
@@ -280,11 +366,12 @@ const UI_CARGUE = (() => {
       </form>`,
     async () => {
       const vehiculo     = document.getElementById('c-vehiculo')?.value || 'N/A';
-      const auxEnt1      = document.getElementById('c-aux-entrega-1')?.value;
+      const auxEnt1Raw   = document.getElementById('c-aux-entrega-1')?.value;
       const zonasChecked = [...document.querySelectorAll('input[name="zonas"]:checked')];
 
-      if (!auxEnt1)             { UI.toast('Selecciona el auxiliar', 'error'); return; }
+      if (!auxEnt1Raw)          { UI.toast('Selecciona el auxiliar', 'error'); return; }
       if (!zonasChecked.length) { UI.toast('Selecciona al menos una zona', 'error'); return; }
+      const auxEnt1      = auxEnt1Raw === 'NO_APLICA' ? null : auxEnt1Raw;
 
       const zonas = [];
       for (const cb of zonasChecked) {
@@ -887,8 +974,8 @@ const UI_CARGUE = (() => {
       }
 
       // Solicitar firma del auxiliar
-      const auxData = await DB_CARGUE.getAuxiliarEntregaById(auxEnt1);
-      const nombreAux = auxData?.nombre || 'Auxiliar';
+      const auxData = auxEnt1 ? await DB_CARGUE.getAuxiliarEntregaById(auxEnt1) : null;
+      const nombreAux = auxData?.nombre || 'NO APLICA';
 
       UI.setLoading(false);
       UI.closeDrawer();

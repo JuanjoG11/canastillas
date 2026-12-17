@@ -157,9 +157,19 @@ const UI_MULA = (() => {
   async function abrirFormulario(sentido) {
     const esEntrada = sentido === 'recibo';
     const titulo    = esEntrada ? '📥 Entrada de canastillas — Mula' : '📤 Salida de canastillas — Mula';
+    let inv = null;
+    if (!esEntrada) { try { inv = await DB_CARGUE.getInventarioBodega(); } catch {} }
 
     UI.openDrawer(titulo, () => `
       <form id="form-mula" novalidate>
+
+        ${!esEntrada && inv ? `
+        <div class="alert-banner alert-info" style="margin-bottom:1rem">
+          Disponible en bodega:
+          <strong>${inv.grandes || 0}</strong> grandes ·
+          <strong>${inv.medianas || 0}</strong> medianas ·
+          <strong>${inv.pequenas || 0}</strong> pequeñas
+        </div>` : ''}
 
         <div class="form-group">
           <label>Número de factura <span style="color:var(--danger)">*</span></label>
