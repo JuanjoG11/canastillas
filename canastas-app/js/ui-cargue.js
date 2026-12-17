@@ -174,12 +174,7 @@ const UI_CARGUE = (() => {
       });
     }
 
-    zonasLib = zonasLib.map(z => ({
-      ...z,
-      cantidad_programada: Math.max(0, z.cantidad_programada - (yaDesp[z.id] || 0)),
-    })).filter(z => z.cantidad_programada > 0);
-
-    // Cargar verificaciones de las zonas para mostrar novedades de reemplazo
+    // Cargar verificaciones de las zonas para descontar sustituciones y mostrar novedades de reemplazo
     const verifMap = {}; // { programacion_id: verificacion }
     if (zonasLib.length) {
       try {
@@ -192,6 +187,17 @@ const UI_CARGUE = (() => {
         });
       } catch (e) { /* no bloquea el flujo */ }
     }
+
+    zonasLib = zonasLib.map(z => {
+      const verif = verifMap[z.id];
+      const cantSust = (verif?.es_sustitucion && (verif?.cant_sustitucion || 0) > 0)
+        ? verif.cant_sustitucion
+        : 0;
+      return {
+        ...z,
+        cantidad_programada: Math.max(0, z.cantidad_programada - cantSust - (yaDesp[z.id] || 0)),
+      };
+    }).filter(z => z.cantidad_programada > 0);
 
     // Todo cargado — quitar spinner y abrir drawer
     UI.setLoading(false);
@@ -236,6 +242,13 @@ const UI_CARGUE = (() => {
                   const badgeEstado = tieneNovedad
                     ? `<span style="font-size:.7rem;background:#FEF3C7;color:#92400E;padding:.1rem .4rem;border-radius:4px;font-weight:700;margin-left:.35rem">⚠️ Con novedad</span>`
                     : '';
+                  // Badge de sustitución descontada
+                  const cantSust = (verif?.es_sustitucion && (verif?.cant_sustitucion || 0) > 0)
+                    ? verif.cant_sustitucion
+                    : 0;
+                  const badgeSust = cantSust > 0
+                    ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 Sust. −${cantSust}</span>`
+                    : '';
                   // Info de reemplazo
                   const infoReemplazo = esReemplazo && tipoReemplLabel
                     ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 ${UI.escapeHtml(tipoReemplLabel)}</span>`
@@ -251,7 +264,7 @@ const UI_CARGUE = (() => {
                         data-cantidad="${z.cantidad_programada}"
                         data-novedad="${tieneNovedad ? '1' : '0'}"
                         data-tipo-reemplazo="${UI.escapeHtml(esReemplazo && verif?.descripcion_novedad ? (verif.descripcion_novedad.match(/Reemplazo con:\s*([^\s.]+(?:\s+[^\s.]+)*)/)?.[1]?.trim().toLowerCase().replace(/ /g,'_').replace(/·.*/,'').trim() || '') : '')}" />
-                      <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.${badgeEstado}${infoReemplazo}
+                      <strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.${badgeEstado}${badgeSust}${infoReemplazo}
                     </div>
                     ${otrasNovedades}
                   </label>`;
