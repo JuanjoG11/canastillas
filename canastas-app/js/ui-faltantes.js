@@ -293,9 +293,9 @@ const UI_FALTANTES = (() => {
         DB.getUsuarios(),
         DB_CARGUE.getAuxiliaresEntrega(false),
         DB.getTipos(),
-        DB.api('GET', '/cuadres?select=id,despacho_id,created_at,observacion,aux_recibo_id&order=created_at.desc&limit=500').catch(() => []),
+        DB.api('GET', '/cuadres?select=id,despacho_id,fecha_hora,observacion,aux_recibo_id&order=fecha_hora.desc&limit=500').catch(() => []),
         DB.api('GET', '/despachos?select=id,vehiculo_placa,fecha_operacion&order=fecha_operacion.desc&limit=500').catch(() => []),
-        DB.api('GET', '/actas?tipo_acta=eq.cuadre_descuento&select=id,consecutivo,referencia_id,created_at&order=created_at.desc&limit=500').catch(() => []),
+        DB.api('GET', '/actas?tipo_acta=eq.cuadre&select=id,consecutivo,referencia_id,created_at&order=created_at.desc&limit=500').catch(() => []),
       ]);
 
       const auxMap = {};
@@ -437,45 +437,44 @@ const UI_FALTANTES = (() => {
                 </button>` : ''}
             </div>
           </div>
-          <div class="table-wrapper">
-            <table class="data-table" style="font-size:.8rem">
+          <div class="table-wrapper" style="overflow-x:auto">
+            <table class="data-table" style="font-size:.75rem">
               <thead><tr>
-                <th>Fecha</th>
-                <th>Vale / Consecutivo</th>
-                <th>Placa</th>
-                <th>Tipo</th>
-                <th style="text-align:right">Cant.</th>
-                <th style="text-align:right">V. Unit.</th>
-                <th style="text-align:right">Total</th>
-                <th>Quincena</th>
-                <th>Estado</th>
-                <th style="text-align:center">Vale / Acciones</th>
+                <th style="padding:.4rem .35rem;width:15%">Fecha</th>
+                <th style="padding:.4rem .35rem;width:9%">Placa</th>
+                <th style="padding:.4rem .35rem;width:14%">Tipo</th>
+                <th style="padding:.4rem .35rem;width:6%;text-align:right">Cant.</th>
+                <th style="padding:.4rem .35rem;width:11%;text-align:right">Total</th>
+                <th style="padding:.4rem .35rem;width:11%">Quincena</th>
+                <th style="padding:.4rem .35rem;width:12%">Estado</th>
+                <th style="padding:.4rem .35rem;width:22%;text-align:center">Acciones</th>
               </tr></thead>
               <tbody>
                 ${items.map(f => {
                   const fechaTxt = f.created_at ? new Date(f.created_at).toLocaleDateString('es-CO') : (f.fechaOp || '—');
                   return `<tr>
-                    <td>${UI.escapeHtml(fechaTxt)}</td>
-                    <td style="font-family:monospace;font-size:.75rem">${UI.escapeHtml(f.consecutivo || '—')}</td>
-                    <td style="font-family:monospace">${UI.escapeHtml(f.placa || '—')}</td>
-                    <td>${UI.escapeHtml(f.tipoNombre)}</td>
-                    <td style="text-align:right;font-weight:700">${f.cantidad}</td>
-                    <td style="text-align:right">$${Number(f.valor_unitario || 0).toLocaleString('es-CO')}</td>
-                    <td style="text-align:right;color:var(--danger);font-weight:700">$${Number(f.valor_total || 0).toLocaleString('es-CO')}</td>
-                    <td>${UI.escapeHtml(f.quincena || '—')}</td>
-                    <td>${_ESTADO_BADGE[f.estado] || UI.escapeHtml(f.estado)}</td>
-                    <td style="text-align:center;white-space:nowrap">
-                      <div style="display:inline-flex;gap:.25rem;align-items:center;flex-wrap:nowrap">
+                    <td style="padding:.4rem .35rem">
+                      <div>${UI.escapeHtml(fechaTxt)}</div>
+                      ${f.consecutivo ? `<div style="font-family:monospace;font-size:.66rem;color:var(--gray-500)">${UI.escapeHtml(f.consecutivo)}</div>` : ''}
+                    </td>
+                    <td style="padding:.4rem .35rem;font-family:monospace">${UI.escapeHtml(f.placa || '—')}</td>
+                    <td style="padding:.4rem .35rem">${UI.escapeHtml(f.tipoNombre)}</td>
+                    <td style="padding:.4rem .35rem;text-align:right;font-weight:700">${f.cantidad}</td>
+                    <td style="padding:.4rem .35rem;text-align:right;color:var(--danger);font-weight:700">$${Number(f.valor_total || 0).toLocaleString('es-CO')}</td>
+                    <td style="padding:.4rem .35rem">${UI.escapeHtml(f.quincena || '—')}</td>
+                    <td style="padding:.4rem .35rem">${_ESTADO_BADGE[f.estado] || UI.escapeHtml(f.estado)}</td>
+                    <td style="padding:.4rem .35rem;text-align:center;overflow:visible">
+                      <div style="display:inline-flex;gap:.2rem;align-items:center">
                         ${f.despachoId
-                          ? `<button class="btn btn-secondary btn-sm" style="padding:.2rem .45rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_CUADRE.verDocumentoDescuento('${f.despachoId}')" title="Ver vale">📄 Vale</button>`
+                          ? `<button class="btn btn-secondary btn-sm" style="padding:.18rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_CUADRE.verDocumentoDescuento('${f.despachoId}')" title="Ver vale">📄</button>`
                           : ''}
                         ${puedeAprobar && (f.estado === 'pendiente' || f.estado === 'en_disputa') ? `
-                          <button class="btn btn-success btn-sm" style="padding:.2rem .45rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.aprobar('${f.id}','nomina')" title="Aprobar">✓</button>
-                          <button class="btn btn-secondary btn-sm" style="padding:.2rem .45rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.anular('${f.id}','nomina')" title="Anular">✕</button>
+                          <button class="btn btn-success btn-sm" style="padding:.18rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.aprobar('${f.id}','nomina')" title="Aprobar">✓</button>
+                          <button class="btn btn-secondary btn-sm" style="padding:.18rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.anular('${f.id}','nomina')" title="Anular">✕</button>
                         ` : ''}
                         ${esAdmin ? `
-                          <button class="btn btn-secondary btn-sm" style="padding:.2rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.editar('${f.id}','nomina')" title="Editar">✏️</button>
-                          <button class="btn btn-danger btn-sm" style="padding:.2rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.eliminar('${f.id}','nomina')" title="Eliminar">🗑️</button>
+                          <button class="btn btn-secondary btn-sm" style="padding:.18rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.editar('${f.id}','nomina')" title="Editar">✏️</button>
+                          <button class="btn btn-danger btn-sm" style="padding:.18rem .4rem;font-size:.72rem;min-height:auto;line-height:1.2" onclick="UI_FALTANTES.eliminar('${f.id}','nomina')" title="Eliminar">🗑️</button>
                         ` : ''}
                       </div>
                     </td>
