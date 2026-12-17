@@ -14,10 +14,20 @@ const DB_CARGUE = (() => {
   };
 
   async function api(method, path, body = null, extraH = {}) {
-    const opts = { method, headers: { ...H, ...extraH } };
+    const ctrl = new AbortController();
+    const tmr  = setTimeout(() => ctrl.abort(), 15000);
+    const opts = { method, headers: { ...H, ...extraH }, signal: ctrl.signal };
     if (body !== null) opts.body = JSON.stringify(body);
-    const res  = await fetch(BASE + path, opts);
-    const text = await res.text();
+    let res, text;
+    try {
+      res  = await fetch(BASE + path, opts);
+      text = await res.text();
+    } catch (err) {
+      if (err.name === 'AbortError') throw new Error('Tiempo de espera agotado al conectar con el servidor');
+      throw err;
+    } finally {
+      clearTimeout(tmr);
+    }
     if (!res.ok) {
       let msg = text;
       try { msg = JSON.parse(text).message || text; } catch {}
@@ -36,16 +46,22 @@ const DB_CARGUE = (() => {
   // AUXILIARES DE ENTREGA (sin login, solo firman)
   // ═══════════════════════════════════════════════════════
 
+  let _auxCache = null;
+  let _clientesCache = null;
+  let _clientesCacheAt = 0;
+  let _clientesInflight = null;
+  const CLIENTES_TTL_MS = 120000;
+
   async function getAuxiliaresEntrega(soloActivos = true) {
-    const url = soloActivos
-      ? '/auxiliares_entrega?activo=eq.true&order=nombre.asc'
-      : '/auxiliares_entrega?order=nombre.asc';
-    return (await GET(url)) || [];
+    if (!_auxCache) {
+      _auxCache = (await GET('/auxiliares_entrega?order=nombre.asc')) || [];
+    }
+    return soloActivos ? _auxCache.filter(a => a.activo) : _auxCache;
   }
 
   async function getAuxiliarEntregaById(id) {
-    const data = await GET(`/auxiliares_entrega?id=eq.${encodeURIComponent(id)}`);
-    return data && data[0] ? data[0] : null;
+    const all = await getAuxiliaresEntrega(false);
+    return all.find(a => a.id === id) || null;
   }
 
   async function crearAuxiliarEntrega(cedula, nombre) {
@@ -54,11 +70,13 @@ const DB_CARGUE = (() => {
       nombre: nombre.trim().toUpperCase(),
       activo: true,
     });
+    _auxCache = null;
     return first(data);
   }
 
   async function toggleAuxiliarEntrega(id, activo) {
     const data = await PATCH(`/auxiliares_entrega?id=eq.${encodeURIComponent(id)}`, { activo });
+    _auxCache = null;
     return first(data);
   }
 
@@ -67,9 +85,10 @@ const DB_CARGUE = (() => {
   // ═══════════════════════════════════════════════════════
 
   async function getDespachos(fecha) {
+    const cols = 'id,fecha_operacion,vehiculo_placa,aux_despacho_id,aux_entrega_1_id,aux_entrega_2_id,estado,created_at,updated_at';
     const url = fecha
-      ? `/despachos?fecha_operacion=eq.${fecha}&order=created_at.desc`
-      : `/despachos?order=created_at.desc&limit=50`;
+      ? `/despachos?select=${cols}&fecha_operacion=eq.${fecha}&order=created_at.desc`
+      : `/despachos?select=${cols}&order=created_at.desc&limit=50`;
     return (await GET(url)) || [];
   }
 
@@ -208,17 +227,27 @@ const DB_CARGUE = (() => {
   // ═══════════════════════════════════════════════════════
 
   async function getClientes(soloActivos = false) {
-    const base = soloActivos
-      ? '/clientes?activo=eq.true&order=nombre.asc'
-      : '/clientes?order=nombre.asc';
-    const todos = [];
-    const pageSize = 1000;
-    for (let offset = 0; ; offset += pageSize) {
-      const page = (await GET(`${base}&limit=${pageSize}&offset=${offset}`)) || [];
-      todos.push(...page);
-      if (page.length < pageSize) break;
+    const ahora = Date.now();
+    if (_clientesCache && (ahora - _clientesCacheAt) < CLIENTES_TTL_MS) {
+      return soloActivos ? _clientesCache.filter(c => c.activo) : _clientesCache;
     }
-    return todos;
+    if (!_clientesInflight) {
+      _clientesInflight = (async () => {
+        const todos = [];
+        const pageSize = 1000;
+        const base = '/clientes?select=id,codigo,nombre,zona,ciudad,autorizado_prestamo,activo&order=nombre.asc';
+        for (let offset = 0; ; offset += pageSize) {
+          const page = (await GET(`${base}&limit=${pageSize}&offset=${offset}`)) || [];
+          todos.push(...page);
+          if (page.length < pageSize) break;
+        }
+        _clientesCache = todos;
+        _clientesCacheAt = Date.now();
+        return todos;
+      })().finally(() => { _clientesInflight = null; });
+    }
+    const list = await _clientesInflight;
+    return soloActivos ? list.filter(c => c.activo) : list;
   }
 
   async function crearClientesLote(lista) {
@@ -237,6 +266,7 @@ const DB_CARGUE = (() => {
       const res = await api('POST', '/clientes', chunk, { Prefer: 'return=representation' });
       if (Array.isArray(res)) creados.push(...res);
     }
+    _clientesCache = null;
     return creados;
   }
 
@@ -254,11 +284,13 @@ const DB_CARGUE = (() => {
       autorizado_prestamo: campos.autorizado_prestamo || false,
       activo:              true,
     });
+    _clientesCache = null;
     return first(data);
   }
 
   async function actualizarCliente(id, campos) {
     const data = await PATCH(`/clientes?id=eq.${encodeURIComponent(id)}`, campos);
+    _clientesCache = null;
     return first(data);
   }
 
@@ -285,7 +317,7 @@ const DB_CARGUE = (() => {
   // ═══════════════════════════════════════════════════════
 
   async function getMulaRegistros() {
-    return (await GET('/mula_alpina?order=fecha_hora.desc&limit=200')) || [];
+    return (await GET('/mula_alpina?select=id,fecha_hora,sentido,numero_factura,grandes,medianas,pequenas,estibas,placa_mula,conductor_nombre&order=fecha_hora.desc&limit=50')) || [];
   }
 
   async function registrarMula({ sentido, numero_factura, grandes, medianas, pequenas, estibas, conductor_nombre, conductor_cedula, placa_mula, foto_soporte, foto_formato_url, firma_lider_url, firma_conductor_url }) {

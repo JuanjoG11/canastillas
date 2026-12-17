@@ -179,9 +179,9 @@ const UI_CARGUE = (() => {
     UI.setLoading(true);
     // Forzar datos frescos al abrir — evita ver vehículos/auxiliares desactualizados en uso simultáneo
     DB.invalidarVehiculos();
+    const hoy = UI.hoyLocal();
     let vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos;
     try {
-      const hoy = UI.hoyLocal();
       [vehiculos, auxiliaresEntrega, zonasLib, tipos, despachosHoyActivos] = await Promise.all([
         DB.getVehiculos(true),
         DB_CARGUE.getAuxiliaresEntrega(true),

@@ -149,9 +149,7 @@ const UI_MULA = (() => {
                     <td style="text-align:right;font-weight:700">${r.estibas || 0}</td>
                     <td style="font-family:monospace">${UI.escapeHtml(r.placa_mula || '—')}</td>
                     <td style="text-align:center">
-                      ${r.foto_soporte
-                        ? `<button class="btn-icon" onclick="UI_MULA.verSoporte('${r.id}')" title="Ver soporte">🖼️</button>`
-                        : '—'}
+                      <button class="btn-icon" onclick="UI_MULA.verSoporte('${r.id}')" title="Ver soporte">🖼️</button>
                     </td>
                   </tr>`).join('')}
               </tbody>
@@ -392,14 +390,19 @@ const UI_CLIENTES = (() => {
         return;
       }
 
-      bodyEl.innerHTML = `<div class="table-wrapper"><table class="data-table">
+      const visibles = filtrados.slice(0, 200);
+      const avisoLimite = filtrados.length > 200
+        ? `<div class="alert-banner alert-info" style="margin-bottom:.75rem">Mostrando 200 de <strong>${filtrados.length.toLocaleString()}</strong> clientes. Usa el buscador para filtrar por nombre o código.</div>`
+        : '';
+
+      bodyEl.innerHTML = `${avisoLimite}<div class="table-wrapper"><table class="data-table">
         <thead><tr>
           <th>Nombre</th><th>Codigo</th><th>Zona</th><th>Ciudad</th>
           <th style="text-align:center">Autorizado</th>
           <th style="text-align:center">Estado</th>
           <th style="text-align:center">Acciones</th>
         </tr></thead>
-        <tbody>${filtrados.map(c => `<tr class="${c.activo ? '' : 'row-inactive'}">
+        <tbody>${visibles.map(c => `<tr class="${c.activo ? '' : 'row-inactive'}">
           <td style="font-weight:700">${UI.escapeHtml(c.nombre)}</td>
           <td style="font-family:monospace">${UI.escapeHtml(c.codigo || '—')}</td>
           <td>${UI.escapeHtml(c.zona || '—')}</td>
