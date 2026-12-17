@@ -27,17 +27,19 @@ const UI_MULA = (() => {
       ]);
 
       // Totales por sentido
-      let tGrandesEnt = 0, tMedianasEnt = 0, tPequenasEnt = 0;
-      let tGrandesSal = 0, tMedianasSal = 0, tPequenasSal = 0;
+      let tGrandesEnt = 0, tMedianasEnt = 0, tPequenasEnt = 0, tEstibasEnt = 0;
+      let tGrandesSal = 0, tMedianasSal = 0, tPequenasSal = 0, tEstibasSal = 0;
       registros.forEach(r => {
         if (r.sentido === 'recibo') {
           tGrandesEnt += r.grandes || 0;
           tMedianasEnt += r.medianas || 0;
           tPequenasEnt += r.pequenas || 0;
+          tEstibasEnt += r.estibas || 0;
         } else {
           tGrandesSal += r.grandes || 0;
           tMedianasSal += r.medianas || 0;
           tPequenasSal += r.pequenas || 0;
+          tEstibasSal += r.estibas || 0;
         }
       });
 
@@ -90,6 +92,10 @@ const UI_MULA = (() => {
               <div class="kpi-label">Entradas pequeñas</div>
               <div class="kpi-value">${tPequenasEnt.toLocaleString()}</div>
             </div>
+            <div class="kpi-card" style="border-left-color:var(--success)">
+              <div class="kpi-label">Entradas estibas</div>
+              <div class="kpi-value">${tEstibasEnt.toLocaleString()}</div>
+            </div>
           </div>
           <div class="kpi-row" style="margin-top:.5rem">
             <div class="kpi-card" style="border-left-color:var(--danger)">
@@ -103,6 +109,10 @@ const UI_MULA = (() => {
             <div class="kpi-card" style="border-left-color:var(--danger)">
               <div class="kpi-label">Salidas pequeñas</div>
               <div class="kpi-value">${tPequenasSal.toLocaleString()}</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:var(--danger)">
+              <div class="kpi-label">Salidas estibas</div>
+              <div class="kpi-value">${tEstibasSal.toLocaleString()}</div>
             </div>
           </div>
         </div>`;
@@ -122,6 +132,7 @@ const UI_MULA = (() => {
                   <th style="text-align:right">Grandes</th>
                   <th style="text-align:right">Medianas</th>
                   <th style="text-align:right">Pequeñas</th>
+                  <th style="text-align:right">Estibas</th>
                   <th>Placa</th>
                   <th>Soporte</th>
                 </tr>
@@ -135,6 +146,7 @@ const UI_MULA = (() => {
                     <td style="text-align:right;font-weight:700">${r.grandes || 0}</td>
                     <td style="text-align:right;font-weight:700">${r.medianas || 0}</td>
                     <td style="text-align:right;font-weight:700">${r.pequenas || 0}</td>
+                    <td style="text-align:right;font-weight:700">${r.estibas || 0}</td>
                     <td style="font-family:monospace">${UI.escapeHtml(r.placa_mula || '—')}</td>
                     <td style="text-align:center">
                       ${r.foto_soporte
@@ -168,7 +180,8 @@ const UI_MULA = (() => {
           Disponible en bodega:
           <strong>${inv.grandes || 0}</strong> grandes ·
           <strong>${inv.medianas || 0}</strong> medianas ·
-          <strong>${inv.pequenas || 0}</strong> pequeñas
+          <strong>${inv.pequenas || 0}</strong> pequeñas ·
+          <strong>${inv.estibas || 0}</strong> estibas
         </div>` : ''}
 
         <div class="form-group">
@@ -179,9 +192,9 @@ const UI_MULA = (() => {
 
         <div style="background:var(--gray-50);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem;margin-bottom:1rem">
           <div style="font-size:.8rem;font-weight:800;color:var(--gray-700);margin-bottom:.6rem">
-            Cantidad por tipo de canastilla
+            Cantidad por tipo de canastilla y estibas
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
             <div>
               <label style="font-size:.75rem;font-weight:700;display:block;margin-bottom:.2rem">Grandes</label>
               <input id="m-grandes" class="form-control" type="number" min="0" value="0"
@@ -197,9 +210,14 @@ const UI_MULA = (() => {
               <input id="m-pequenas" class="form-control" type="number" min="0" value="0"
                 style="text-align:center;font-size:1.1rem;font-weight:700" />
             </div>
+            <div>
+              <label style="font-size:.75rem;font-weight:700;display:block;margin-bottom:.2rem">Estibas</label>
+              <input id="m-estibas" class="form-control" type="number" min="0" value="0"
+                style="text-align:center;font-size:1.1rem;font-weight:700" />
+            </div>
           </div>
           <div style="margin-top:.5rem;font-size:.8rem;color:var(--gray-500)">
-            Total: <strong id="m-total-label">0</strong> canastillas
+            Total: <strong id="m-total-label">0</strong> canastillas · <strong id="m-estibas-label">0</strong> estibas
           </div>
         </div>
 
@@ -215,13 +233,12 @@ const UI_MULA = (() => {
             placeholder="Nombre del conductor" autocapitalize="words" />
         </div>
 
-        ${esEntrada ? `
         <div class="form-group">
           <label>Foto del soporte / manifiesto <span style="color:var(--danger)">*</span></label>
           <input id="m-soporte" class="form-control" type="file"
             accept="image/*" capture="environment" required />
-          <small class="text-muted">Fotografía del manifiesto que entrega el mulero</small>
-        </div>` : ''}
+          <small class="text-muted">${esEntrada ? 'Fotografía del manifiesto que entrega el mulero' : 'Fotografía del manifiesto de salida'}</small>
+        </div>
 
         <button type="submit" class="btn btn-primary btn-block" style="margin-top:1.25rem">
           ${esEntrada ? '✅ Registrar entrada' : '✅ Registrar salida'}
@@ -232,13 +249,14 @@ const UI_MULA = (() => {
       const grandes   = parseInt(document.getElementById('m-grandes')?.value  || '0', 10) || 0;
       const medianas  = parseInt(document.getElementById('m-medianas')?.value || '0', 10) || 0;
       const pequenas  = parseInt(document.getElementById('m-pequenas')?.value || '0', 10) || 0;
+      const estibas   = parseInt(document.getElementById('m-estibas')?.value  || '0', 10) || 0;
       const placa     = document.getElementById('m-placa')?.value.trim().toUpperCase() || null;
       const conductor = document.getElementById('m-conductor')?.value.trim().toUpperCase() || null;
       const soporteFile = document.getElementById('m-soporte')?.files?.[0] || null;
 
       if (!factura) { UI.toast('El número de factura es obligatorio', 'error'); return; }
-      if (grandes + medianas + pequenas === 0) { UI.toast('Ingresa al menos una canastilla', 'error'); return; }
-      if (esEntrada && !soporteFile) { UI.toast('La foto del soporte es obligatoria', 'error'); return; }
+      if (grandes + medianas + pequenas + estibas === 0) { UI.toast('Ingresa al menos una canastilla o estiba', 'error'); return; }
+      if (!soporteFile) { UI.toast('La foto del soporte es obligatoria', 'error'); return; }
 
       const fotoSoporte = soporteFile ? await _comprimirImagen(soporteFile) : null;
 
@@ -250,6 +268,7 @@ const UI_MULA = (() => {
           grandes,
           medianas,
           pequenas,
+          estibas,
           conductor_nombre:    conductor,
           conductor_cedula:    null,
           placa_mula:          placa,
@@ -269,13 +288,16 @@ const UI_MULA = (() => {
 
     // Listener total en tiempo real
     setTimeout(() => {
-      ['m-grandes','m-medianas','m-pequenas'].forEach(id => {
+      ['m-grandes','m-medianas','m-pequenas','m-estibas'].forEach(id => {
         document.getElementById(id)?.addEventListener('input', () => {
           const g = parseInt(document.getElementById('m-grandes')?.value  || '0', 10) || 0;
           const m = parseInt(document.getElementById('m-medianas')?.value || '0', 10) || 0;
           const p = parseInt(document.getElementById('m-pequenas')?.value || '0', 10) || 0;
+          const e = parseInt(document.getElementById('m-estibas')?.value  || '0', 10) || 0;
           const lbl = document.getElementById('m-total-label');
-          if (lbl) lbl.textContent = (g + m + p).toLocaleString();
+          const lblE = document.getElementById('m-estibas-label');
+          if (lbl)  lbl.textContent  = (g + m + p).toLocaleString();
+          if (lblE) lblE.textContent = e.toLocaleString();
         });
       });
     }, 100);
