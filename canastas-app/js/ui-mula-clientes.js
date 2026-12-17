@@ -551,10 +551,10 @@ const UI_CLIENTES = (() => {
           parsedRows = raw.map(row => {
             const m = {};
             Object.keys(row).forEach(k => { m[norm(k)] = row[k]; });
-            const codigo = String(m['codigo'] || m['cod_clte'] || m['codigo de cliente'] || '').trim();
-            const nombre = String(m['nombre'] || m['nombre del punto de venta'] || m['punto de venta'] || m['cliente'] || '').trim().toUpperCase();
+            const codigo = String(m['codigo'] || m['cod_clte'] || m['codigo de cliente'] || m['cod. cliente'] || m['cod cliente'] || m['id'] || '').trim();
+            const nombre = String(m['nombre'] || m['nombre del punto de venta'] || m['punto de venta'] || m['cliente'] || m['razon social'] || m['nombre cliente'] || m['nom_clte'] || '').trim().toUpperCase();
             const zona   = String(m['zona'] || m['ruta'] || m['zona o ruta'] || '').trim();
-            const ciudad = String(m['ciudad'] || '').trim();
+            const ciudad = String(m['ciudad'] || m['municipio'] || '').trim();
             const estRaw = norm(m['estado'] ?? 'activo');
             const activo = estRaw !== 'inactivo' && estRaw !== 'false' && estRaw !== '0' && estRaw !== 'no';
             const autRaw = norm(m['autorizado'] ?? 'si');
@@ -572,7 +572,7 @@ const UI_CLIENTES = (() => {
 
           prevEl.classList.remove('hidden');
           prevEl.innerHTML = `<div class="alert-banner alert-info">
-            Listos para importar: <strong>${parsedRows.length}</strong> clientes.
+            Listos para revisar: <strong>${parsedRows.length}</strong> filas en el Excel. Se crearán solo los nuevos y se mantendrán los existentes.
           </div>`;
           btnEl.disabled = false;
         } catch (err) {
@@ -585,47 +585,75 @@ const UI_CLIENTES = (() => {
         UI.setLoading(true);
         try {
           const existentes = await DB_CARGUE.getClientes(false);
-          const porCodigo  = {};
-          existentes.forEach(c => { if (c.codigo) porCodigo[c.codigo] = c; });
+          const codigosExistentes = new Set();
+          const nombresExistentes = new Set();
+          existentes.forEach(c => {
+            if (c.codigo) codigosExistentes.add(String(c.codigo).trim().toUpperCase());
+            if (c.nombre) nombresExistentes.add(String(c.nombre).trim().toUpperCase());
+          });
 
-          let creados = 0, actualizados = 0;
+          const porInsertar = [];
+          const vistos = new Set();
+          let mantenidos = 0;
+
           for (const r of parsedRows) {
-            let cliId = null;
-            if (r.codigo && porCodigo[r.codigo]) {
-              const upd = await DB_CARGUE.actualizarCliente(porCodigo[r.codigo].id, {
-                nombre: r.nombre, zona: r.zona || null, ciudad: r.ciudad || null,
-                activo: r.activo, autorizado_prestamo: r.autorizado,
-              });
-              cliId = upd?.id || porCodigo[r.codigo].id;
-              actualizados++;
-            } else {
-              const nuevo = await DB_CARGUE.crearCliente({
-                codigo: r.codigo || null, nombre: r.nombre,
-                zona: r.zona || null, ciudad: r.ciudad || null,
-                autorizado_prestamo: r.autorizado,
-              });
-              cliId = nuevo?.id;
-              if (cliId && !r.activo) await DB_CARGUE.actualizarCliente(cliId, { activo: false });
-              creados++;
+            const codKey = r.codigo ? r.codigo.toUpperCase() : '';
+            const nomKey = r.nombre.toUpperCase();
+            const yaExiste = codKey
+              ? codigosExistentes.has(codKey)
+              : nombresExistentes.has(nomKey);
+
+            if (yaExiste) {
+              mantenidos++;
+              continue;
             }
 
-            if (cliId) {
-              const saldos = [
-                ['grande', r.sGrande],
-                ['mediana', r.sMediana],
-                ['pequena', r.sPequena],
-              ];
-              for (const [tipoId, cant] of saldos) {
-                if (cant > 0) {
-                  await DB_CARGUE.agregarKardex({
-                    cliente_id: cliId, tipo_id: tipoId, tipo_movimiento: 'saldo_inicial',
-                    cantidad: cant, notas: 'Importación inicial Excel',
-                  });
-                }
+            const dedupKey = codKey ? `C:${codKey}` : `N:${nomKey}`;
+            if (vistos.has(dedupKey)) continue;
+            vistos.add(dedupKey);
+
+            porInsertar.push({
+              codigo: r.codigo || null,
+              nombre: r.nombre,
+              zona:   r.zona || null,
+              ciudad: r.ciudad || null,
+              autorizado_prestamo: r.autorizado,
+              activo: r.activo,
+              sGrande: r.sGrande,
+              sMediana: r.sMediana,
+              sPequena: r.sPequena,
+            });
+          }
+
+          const creadosList = await DB_CARGUE.crearClientesLote(porInsertar);
+
+          // Registrar saldos iniciales solo para los recién creados que traigan saldo > 0
+          const porClave = new Map();
+          creadosList.forEach(c => {
+            const k = c.codigo ? `C:${String(c.codigo).trim().toUpperCase()}` : `N:${String(c.nombre).trim().toUpperCase()}`;
+            porClave.set(k, c.id);
+          });
+
+          for (const r of porInsertar) {
+            const k = r.codigo ? `C:${r.codigo.toUpperCase()}` : `N:${r.nombre.toUpperCase()}`;
+            const cliId = porClave.get(k);
+            if (!cliId) continue;
+            const saldos = [
+              ['grande', r.sGrande],
+              ['mediana', r.sMediana],
+              ['pequena', r.sPequena],
+            ];
+            for (const [tipoId, cant] of saldos) {
+              if (cant > 0) {
+                await DB_CARGUE.agregarKardex({
+                  cliente_id: cliId, tipo_id: tipoId, tipo_movimiento: 'saldo_inicial',
+                  cantidad: cant, notas: 'Importación inicial Excel',
+                });
               }
             }
           }
-          UI.toast(`Importación lista: ${creados} creados, ${actualizados} actualizados`, 'success');
+
+          UI.toast(`Importación lista: ${creadosList.length} creados, ${mantenidos} mantenidos`, 'success');
           UI.closeDrawer();
           await render();
         } catch (err) {

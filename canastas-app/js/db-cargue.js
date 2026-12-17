@@ -165,7 +165,7 @@ const DB_CARGUE = (() => {
   async function getFaltantes(estado) {
     const url = estado
       ? `/faltantes?estado=eq.${estado}&order=created_at.desc`
-      : `/faltantes?order=created_at.desc&limit=100`;
+      : `/faltantes?order=created_at.desc&limit=500`;
     return (await GET(url)) || [];
   }
 
@@ -198,15 +198,46 @@ const DB_CARGUE = (() => {
     return first(data);
   }
 
+  async function eliminarFaltante(id) {
+    await api('DELETE', `/faltantes?id=eq.${encodeURIComponent(id)}`);
+    return true;
+  }
+
   // ═══════════════════════════════════════════════════════
   // CLIENTES
   // ═══════════════════════════════════════════════════════
 
   async function getClientes(soloActivos = false) {
-    const url = soloActivos
+    const base = soloActivos
       ? '/clientes?activo=eq.true&order=nombre.asc'
       : '/clientes?order=nombre.asc';
-    return (await GET(url)) || [];
+    const todos = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const page = (await GET(`${base}&limit=${pageSize}&offset=${offset}`)) || [];
+      todos.push(...page);
+      if (page.length < pageSize) break;
+    }
+    return todos;
+  }
+
+  async function crearClientesLote(lista) {
+    if (!lista.length) return [];
+    const creados = [];
+    const chunkSize = 200;
+    for (let i = 0; i < lista.length; i += chunkSize) {
+      const chunk = lista.slice(i, i + chunkSize).map(c => ({
+        nombre:              c.nombre.trim().toUpperCase(),
+        codigo:              c.codigo?.trim() || null,
+        zona:                c.zona?.trim()   || null,
+        ciudad:              c.ciudad?.trim() || null,
+        autorizado_prestamo: c.autorizado_prestamo || false,
+        activo:              c.activo !== false,
+      }));
+      const res = await api('POST', '/clientes', chunk, { Prefer: 'return=representation' });
+      if (Array.isArray(res)) creados.push(...res);
+    }
+    return creados;
   }
 
   async function getClienteById(id) {
@@ -215,17 +246,14 @@ const DB_CARGUE = (() => {
   }
 
   async function crearCliente(campos) {
-    // Si tiene código usa upsert para no duplicar al reimportar
-    const path   = campos.codigo?.trim() ? '/clientes?on_conflict=codigo' : '/clientes';
-    const extraH = campos.codigo?.trim() ? { Prefer: 'resolution=merge-duplicates,return=representation' } : {};
-    const data = await api('POST', path, {
+    const data = await api('POST', '/clientes', {
       nombre:              campos.nombre.trim().toUpperCase(),
       codigo:              campos.codigo?.trim() || null,
       zona:                campos.zona?.trim()   || null,
       ciudad:              campos.ciudad?.trim() || null,
       autorizado_prestamo: campos.autorizado_prestamo || false,
       activo:              true,
-    }, extraH);
+    });
     return first(data);
   }
 
@@ -376,9 +404,9 @@ const DB_CARGUE = (() => {
     crearCuadre, agregarCuadreDetalle,
     // faltantes
     getFaltantes, getFaltantesPorAuxiliar,
-    crearFaltante, actualizarFaltante,
+    crearFaltante, actualizarFaltante, eliminarFaltante,
     // clientes
-    getClientes, getClienteById, crearCliente, actualizarCliente,
+    getClientes, getClienteById, crearCliente, crearClientesLote, actualizarCliente,
     getKardexCliente, agregarKardex,
     // mula
     getMulaRegistros, registrarMula, getInventarioBodega,
