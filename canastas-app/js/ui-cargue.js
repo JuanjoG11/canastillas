@@ -381,8 +381,8 @@ const UI_CARGUE = (() => {
         const aj      = ajustes[id] || {};
         const red     = Math.max(0, parseInt(aj.reduccion    || '0', 10) || 0);
         const trans   = Math.max(0, parseInt(aj.transitorios || '0', 10) || 0);
-        // reduccion resta, transitorios suma
-        const cantFin = cantLib - red + trans;
+        // reduccion y transitorios restan
+        const cantFin = cantLib - red - trans;
 
         if (cantFin < 0) {
           UI.toast(`Los ajustes en la zona ${cb.dataset.zona} superan lo liberado (${cantLib})`, 'error');
@@ -550,10 +550,10 @@ const UI_CARGUE = (() => {
     });
 
     function _calcFin(cantLib, aj) {
-      // solo reduccion resta, transitorios suma
+      // reduccion y transitorios restan
       return cantLib
         - (aj.reduccion    || 0)
-        + (aj.transitorios || 0);
+        - (aj.transitorios || 0);
     }
 
     function _renderAjustesZonas() {
@@ -697,11 +697,11 @@ const UI_CARGUE = (() => {
                       style="padding:.4rem .5rem;font-size:1rem;border-color:#FCA5A5" />
                   </div>
                   <div>
-                    <label style="font-size:.75rem;color:var(--success);display:block;font-weight:700;margin-bottom:.2rem">Transitorios (+)</label>
+                    <label style="font-size:.75rem;color:var(--danger);display:block;font-weight:700;margin-bottom:.2rem">Transitorios (−)</label>
                     <input type="number" min="0" class="form-control c-ajuste-num"
                       data-id="${UI.escapeHtml(id)}" data-lib="${cantLib}" data-field="transitorios"
                       value="${aj.transitorios || ''}" placeholder="0"
-                      style="padding:.4rem .5rem;font-size:1rem;border-color:#86EFAC" />
+                      style="padding:.4rem .5rem;font-size:1rem;border-color:#FCA5A5" />
                   </div>
                 </div>
 
