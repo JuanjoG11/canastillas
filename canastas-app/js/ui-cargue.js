@@ -443,53 +443,45 @@ const UI_CARGUE = (() => {
           });
         }
 
-        // ── Novedades: grandes, medianas y carretas extra para esta zona ──
-        // (No se permite duplicar el mismo tipo original de la zona; para sumar del mismo tipo usar Transitorios)
-        const grandExtra   = tipoId !== 'grande'  ? Math.max(0, parseInt(aj.grandes_extra  || '0', 10) || 0) : 0;
-        const medExtra     = tipoId !== 'mediana' ? Math.max(0, parseInt(aj.medianas_extra || '0', 10) || 0) : 0;
-        const carretaExtra = tipoId !== 'carreta' ? Math.max(0, parseInt(aj.carretas_extra || '0', 10) || 0) : 0;
-        if (grandExtra > 0) {
+        // ── Novedades: grandes, medianas, carretas y pequeñas extra para esta zona ──
+        const grandExtra      = Math.max(0, parseInt(aj.grandes_extra          || '0', 10) || 0);
+        const medExtra        = Math.max(0, parseInt(aj.medianas_extra         || '0', 10) || 0);
+        const carretaExtra    = Math.max(0, parseInt(aj.carretas_extra         || '0', 10) || 0);
+        const peqNaranjaExtra = Math.max(0, parseInt(aj.pequenas_naranja_extra || '0', 10) || 0);
+        const peqNegraExtra   = Math.max(0, parseInt(aj.pequenas_negra_extra   || '0', 10) || 0);
+
+        const _agregarExtra = (extraTipo, extraCant) => {
+          if (extraCant <= 0) return;
+          if (extraTipo === tipoId) {
+            const idx = zonas.map((z, i) => z.programacionId === id && z.tipo_id === tipoId ? i : -1).filter(i => i >= 0).pop();
+            if (idx !== undefined) {
+              zonas[idx] = {
+                ...zonas[idx],
+                cantidad:       zonas[idx].cantidad + extraCant,
+                cantidad_final: zonas[idx].cantidad_final + extraCant,
+              };
+              return;
+            }
+          }
           zonas.push({
             programacionId:        id,
             zona:                  cb.dataset.zona,
-            tipo_id:               'grande',
-            cantidad:              grandExtra,
-            cantidad_liberada:     grandExtra,
+            tipo_id:               extraTipo,
+            cantidad:              extraCant,
+            cantidad_liberada:     extraCant,
             cantidad_reduccion:    0,
             cantidad_bajas:        0,
             cantidad_neg_leche:    0,
             cantidad_transitorios: 0,
-            cantidad_final:        grandExtra,
+            cantidad_final:        extraCant,
           });
-        }
-        if (medExtra > 0) {
-          zonas.push({
-            programacionId:        id,
-            zona:                  cb.dataset.zona,
-            tipo_id:               'mediana',
-            cantidad:              medExtra,
-            cantidad_liberada:     medExtra,
-            cantidad_reduccion:    0,
-            cantidad_bajas:        0,
-            cantidad_neg_leche:    0,
-            cantidad_transitorios: 0,
-            cantidad_final:        medExtra,
-          });
-        }
-        if (carretaExtra > 0) {
-          zonas.push({
-            programacionId:        id,
-            zona:                  cb.dataset.zona,
-            tipo_id:               'carreta',
-            cantidad:              carretaExtra,
-            cantidad_liberada:     carretaExtra,
-            cantidad_reduccion:    0,
-            cantidad_bajas:        0,
-            cantidad_neg_leche:    0,
-            cantidad_transitorios: 0,
-            cantidad_final:        carretaExtra,
-          });
-        }
+        };
+
+        _agregarExtra('grande',          grandExtra);
+        _agregarExtra('mediana',         medExtra);
+        _agregarExtra('carreta',         carretaExtra);
+        _agregarExtra('pequena_naranja', peqNaranjaExtra);
+        _agregarExtra('pequena_negra',   peqNegraExtra);
 
         // ── Reemplazo: descuenta del tipo original, agrega del tipo de reemplazo (total sin cambio) ──
         const reemplCant = Math.max(0, parseInt(aj.reemplazo_cantidad || '0', 10) || 0);
@@ -500,7 +492,7 @@ const UI_CARGUE = (() => {
             return;
           }
           // Verificar que no supere el total disponible
-          const totalConExtra = cantFin + grandExtra + medExtra + carretaExtra;
+          const totalConExtra = cantFin + grandExtra + medExtra + carretaExtra + peqNaranjaExtra + peqNegraExtra;
           if (reemplCant > totalConExtra) {
             UI.toast(`En la zona ${cb.dataset.zona}: la cantidad de reemplazo (${reemplCant}) supera el total (${totalConExtra})`, 'error');
             return;
@@ -582,7 +574,8 @@ const UI_CARGUE = (() => {
             const tNombre    = tipoMap[tipoId]?.nombre || tipoId;
             const esPeq      = _esPequena(tipoId);
             const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
-            const totalExtra = (aj.grandes_extra   || 0) + (aj.medianas_extra || 0) + (aj.carretas_extra || 0);
+            const totalExtra = (aj.grandes_extra || 0) + (aj.medianas_extra || 0) + (aj.carretas_extra || 0)
+                             + (aj.pequenas_naranja_extra || 0) + (aj.pequenas_negra_extra || 0);
 
             // Banner de novedad de reemplazo
             const bannerNovedad = tieneNov
@@ -650,42 +643,54 @@ const UI_CARGUE = (() => {
                 </div>
                 ` : ''}
 
-                <!-- 2. Grande, Mediana y Carreta (solo tipos distintos al original) -->
-                ${(() => {
-                  const extras = [
-                    tipoId !== 'grande' ? `<div>
+                <!-- 2. Grande, Mediana y Carreta extra -->
+                <div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
+                  <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.4rem">
+                    📦 Novedades de tipo (Extra)
+                    ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} al total</span>` : ''}
+                    <span style="font-weight:400;font-size:.7rem;color:var(--gray-500)"> · Suma al total original</span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem">
+                    <div>
                       <label style="font-size:.75rem;color:var(--gray-700);display:block;font-weight:700;margin-bottom:.2rem">Grande (+)</label>
                       <input type="number" min="0" class="form-control c-extra-num"
                         data-id="${UI.escapeHtml(id)}" data-field="grandes_extra"
                         value="${aj.grandes_extra || ''}" placeholder="0"
                         style="padding:.4rem .5rem;font-size:1rem" />
-                    </div>` : '',
-                    tipoId !== 'mediana' ? `<div>
+                    </div>
+                    <div>
                       <label style="font-size:.75rem;color:var(--gray-700);display:block;font-weight:700;margin-bottom:.2rem">Mediana (+)</label>
                       <input type="number" min="0" class="form-control c-extra-num"
                         data-id="${UI.escapeHtml(id)}" data-field="medianas_extra"
                         value="${aj.medianas_extra || ''}" placeholder="0"
                         style="padding:.4rem .5rem;font-size:1rem" />
-                    </div>` : '',
-                    tipoId !== 'carreta' ? `<div>
+                    </div>
+                    <div>
                       <label style="font-size:.75rem;color:#7C3AED;display:block;font-weight:700;margin-bottom:.2rem">🛒 Carreta (+)</label>
                       <input type="number" min="0" class="form-control c-extra-num"
                         data-id="${UI.escapeHtml(id)}" data-field="carretas_extra"
                         value="${aj.carretas_extra || ''}" placeholder="0"
                         style="padding:.4rem .5rem;font-size:1rem;border-color:#C4B5FD" />
-                    </div>` : '',
-                  ].filter(Boolean);
-                  return `<div style="background:var(--brand-light,#E8F1FB);border:1px solid #BFDBFE;border-radius:var(--radius-sm);padding:.6rem .75rem;margin-bottom:.6rem">
-                    <div style="font-size:.72rem;font-weight:800;color:var(--brand);margin-bottom:.4rem">
-                      📦 Novedades de tipo (Extra)
-                      ${totalExtra > 0 ? `<span style="font-weight:600;color:var(--success);margin-left:.5rem">+${totalExtra} al total</span>` : ''}
-                      <span style="font-weight:400;font-size:.7rem;color:var(--gray-500)"> · Suma al total original</span>
                     </div>
-                    <div style="display:grid;grid-template-columns:repeat(${extras.length},1fr);gap:.5rem">
-                      ${extras.join('')}
+                  </div>
+                  ${!esPeq ? `
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem">
+                    <div>
+                      <label style="font-size:.75rem;color:#C2410C;display:block;font-weight:700;margin-bottom:.2rem">🟠 Peq. Naranja (+)</label>
+                      <input type="number" min="0" class="form-control c-extra-num"
+                        data-id="${UI.escapeHtml(id)}" data-field="pequenas_naranja_extra"
+                        value="${aj.pequenas_naranja_extra || ''}" placeholder="0"
+                        style="padding:.4rem .5rem;font-size:1rem;border-color:#FDBA74" />
                     </div>
-                  </div>`;
-                })()}
+                    <div>
+                      <label style="font-size:.75rem;color:#1C1917;display:block;font-weight:700;margin-bottom:.2rem">⚫ Peq. Negra (+)</label>
+                      <input type="number" min="0" class="form-control c-extra-num"
+                        data-id="${UI.escapeHtml(id)}" data-field="pequenas_negra_extra"
+                        value="${aj.pequenas_negra_extra || ''}" placeholder="0"
+                        style="padding:.4rem .5rem;font-size:1rem;border-color:#A8A29E" />
+                    </div>
+                  </div>` : ''}
+                </div>
 
                 <!-- 3. Reducción y Transitorios -->
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
@@ -774,7 +779,8 @@ const UI_CARGUE = (() => {
                                              carretas_extra: 0 };
           ajustes[id][field] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
           // Actualizar label del total extra
-          const totalExtra = (ajustes[id].grandes_extra || 0) + (ajustes[id].medianas_extra || 0) + (ajustes[id].carretas_extra || 0);
+          const totalExtra = (ajustes[id].grandes_extra || 0) + (ajustes[id].medianas_extra || 0) + (ajustes[id].carretas_extra || 0)
+                           + (ajustes[id].pequenas_naranja_extra || 0) + (ajustes[id].pequenas_negra_extra || 0);
           const lbl = inp.closest('div[style*="brand-light"]')?.querySelector('.extra-total-lbl');
           if (lbl) lbl.textContent = totalExtra > 0 ? `+${totalExtra} en total` : '';
         });

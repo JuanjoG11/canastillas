@@ -160,54 +160,65 @@ const UI_CUADRE = (() => {
     const placaTxt = (despacho.vehiculo_placa && despacho.vehiculo_placa !== 'N/A') ? ` · ${despacho.vehiculo_placa}` : '';
     const esConteoCiego = !AUTH.tieneAlgunRol('administrador', 'jefe_logistico');
 
-    // Filtrar tipos: solo los que realmente salieron en este despacho.
-    // Si salieron pequena_naranja o pequena_negra, ocultar 'pequena' genérica
-    // para no confundir al aux de recibo.
-    const tiposSalieron = new Set(Object.keys(salio).filter(tid => salio[tid] > 0));
-    const hayColorPequena = tiposSalieron.has('pequena_naranja') || tiposSalieron.has('pequena_negra');
+    // Filtrar tipos: los que salieron o tuvieron movimientos en ruta,
+    // ocultando 'pequena' genérica si ya salieron por color.
+    const tiposActivos = new Set([
+      ...Object.keys(salio).filter(tid => salio[tid] > 0),
+      ...Object.keys(prestamos).filter(tid => prestamos[tid] > 0),
+      ...Object.keys(recuperaciones).filter(tid => recuperaciones[tid] > 0),
+    ]);
+    const hayColorPequena = tiposActivos.has('pequena_naranja') || tiposActivos.has('pequena_negra');
     const tiposCuadre = tipos.filter(t => {
-      if (!tiposSalieron.has(t.id)) return false;          // no salió en este despacho
-      if (t.id === 'pequena' && hayColorPequena) return false; // ya están separadas por color
+      if (!tiposActivos.has(t.id)) return false;
+      if (t.id === 'pequena' && hayColorPequena) return false;
+      return true;
+    });
+    const tiposDisponiblesExtra = tipos.filter(t => {
+      if (tiposActivos.has(t.id)) return false;
+      if (t.id === 'pequena' && hayColorPequena) return false;
       return true;
     });
 
+    const _renderTipoCard = (t) => {
+      const s   = salio[t.id]          || 0;
+      const p   = prestamos[t.id]      || 0;
+      const rec = recuperaciones[t.id] || 0;
+      const esp = s - p + rec;
+      const maxAttr = (!esConteoCiego && esp > 0) ? `max="${esp}"` : '';
+      return `
+        <div class="card" id="cuadre-row-${t.id}" style="margin-bottom:.75rem;padding:.875rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.25rem">
+            <strong style="font-size:1rem">${UI.escapeHtml(t.nombre)}</strong>
+            ${esConteoCiego
+              ? `<span class="badge badge-blue" style="font-size:.7rem">Conteo ciego</span>`
+              : `<span class="text-muted text-sm">Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong>${rec > 0 ? ` · Recuperó: <strong>+${rec}</strong>` : ''} · Esperado: <strong>${esp}</strong></span>`}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.5rem">
+            <div>
+              <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Regresó (buen estado)</label>
+              <input class="form-control cuadre-regreso" type="number" inputmode="numeric"
+                min="0" ${maxAttr} ${esConteoCiego ? '' : `data-esperado="${esp}" data-valor="${valorMap[t.id] || 0}"`} value="0"
+                style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
+                data-tipo="${t.id}" />
+            </div>
+            <div>
+              <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Dañadas</label>
+              <input class="form-control cuadre-danadas" type="number" inputmode="numeric"
+                min="0" value="0"
+                style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
+                data-tipo="${t.id}" />
+            </div>
+          </div>
+          ${esConteoCiego ? '' : `
+          <div style="display:flex;justify-content:space-between;font-size:.85rem;padding-top:.35rem;border-top:1px solid var(--border)">
+            <span>Faltante: <strong class="cuadre-faltante-cell" id="falt-${t.id}" style="color:var(--danger)">0</strong></span>
+            <span class="cuadre-valor-cell" id="valf-${t.id}" style="font-weight:700;color:var(--danger)">$0</span>
+          </div>`}
+        </div>`;
+    };
+
     UI.openDrawer(`Cuadre · ${_abrev(nombreAuxEntrega)}`, () => {
-      const cardsHtml = tiposCuadre.map(t => {
-        const s   = salio[t.id]         || 0;
-        const p   = prestamos[t.id]     || 0;
-        const rec = recuperaciones[t.id] || 0;
-        const esp = s - p + rec;
-        return `
-          <div class="card" id="cuadre-row-${t.id}" style="margin-bottom:.75rem;padding:.875rem">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:.25rem">
-              <strong style="font-size:1rem">${UI.escapeHtml(t.nombre)}</strong>
-              ${esConteoCiego
-                ? `<span class="badge badge-blue" style="font-size:.7rem">Conteo ciego</span>`
-                : `<span class="text-muted text-sm">Salió: <strong>${s}</strong> · Préstamos: <strong>${p}</strong>${rec > 0 ? ` · Recuperó: <strong>+${rec}</strong>` : ''} · Esperado: <strong>${esp}</strong></span>`}
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.5rem">
-              <div>
-                <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Regresó (buen estado)</label>
-                <input class="form-control cuadre-regreso" type="number" inputmode="numeric"
-                  min="0" ${esConteoCiego ? '' : `max="${esp}" data-esperado="${esp}" data-valor="${valorMap[t.id] || 0}"`} value="0"
-                  style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
-                  data-tipo="${t.id}" />
-              </div>
-              <div>
-                <label style="font-size:.8rem;font-weight:600;display:block;margin-bottom:.25rem">Dañadas</label>
-                <input class="form-control cuadre-danadas" type="number" inputmode="numeric"
-                  min="0" value="0"
-                  style="font-size:1.15rem;font-weight:700;text-align:center;padding:.5rem"
-                  data-tipo="${t.id}" />
-              </div>
-            </div>
-            ${esConteoCiego ? '' : `
-            <div style="display:flex;justify-content:space-between;font-size:.85rem;padding-top:.35rem;border-top:1px solid var(--border)">
-              <span>Faltante: <strong class="cuadre-faltante-cell" id="falt-${t.id}" style="color:var(--danger)">0</strong></span>
-              <span class="cuadre-valor-cell" id="valf-${t.id}" style="font-weight:700;color:var(--danger)">$0</span>
-            </div>`}
-          </div>`;
-      }).join('');
+      const cardsHtml = tiposCuadre.map(_renderTipoCard).join('');
 
       // Separar comprobantes: los del auxiliar (digitado_por_id = null) vs los del cuadre
       const compAux    = comprobantes.filter(c => c.digitado_por_id === null);
@@ -267,6 +278,16 @@ const UI_CUADRE = (() => {
         </div>`}
 
         ${cardsHtml}
+        <div id="cuadre-extra-cards"></div>
+
+        ${tiposDisponiblesExtra.length ? `
+        <div id="cuadre-add-tipo-wrap" style="display:flex;gap:.5rem;align-items:center;margin-bottom:.85rem">
+          <select id="cuadre-add-tipo" class="form-control" style="flex:1">
+            <option value="">+ Añadir otro tipo recibido (ej. Mediana)...</option>
+            ${tiposDisponiblesExtra.map(t => `<option value="${t.id}">${UI.escapeHtml(t.nombre)}</option>`).join('')}
+          </select>
+          <button type="button" id="btn-cuadre-add-tipo" class="btn btn-secondary btn-sm">Añadir</button>
+        </div>` : ''}
 
         ${esConteoCiego
           ? `<div style="margin-bottom:1rem;padding:.75rem 1rem;background:var(--brand-light);border-radius:var(--radius-sm);font-size:.84rem;color:var(--brand-dark);font-weight:600">
@@ -290,6 +311,25 @@ const UI_CUADRE = (() => {
     // Bindear cálculo en tiempo real
     setTimeout(() => {
       if (!esConteoCiego) _bindCuadreCalculo(tiposCuadre, valorMap);
+
+      const addBtn = document.getElementById('btn-cuadre-add-tipo');
+      const addSel = document.getElementById('cuadre-add-tipo');
+      const extraCont = document.getElementById('cuadre-extra-cards');
+      addBtn?.addEventListener('click', () => {
+        const tid = addSel?.value;
+        if (!tid) return;
+        const tipoObj = tipos.find(t => t.id === tid);
+        if (!tipoObj || tiposCuadre.some(t => t.id === tid)) return;
+        tiposCuadre.push(tipoObj);
+        extraCont?.insertAdjacentHTML('beforeend', _renderTipoCard(tipoObj));
+        addSel.querySelector(`option[value="${CSS.escape(tid)}"]`)?.remove();
+        addSel.value = '';
+        if (addSel.options.length <= 1) {
+          document.getElementById('cuadre-add-tipo-wrap')?.classList.add('hidden');
+        }
+        if (!esConteoCiego) _bindCuadreCalculo(tiposCuadre, valorMap);
+      });
+
       document.getElementById('btn-cuadre-confirmar')?.addEventListener('click', async () => {
         await _confirmarCuadre(despacho, tiposCuadre, salio, prestamos, recuperaciones, valorMap, auxMap, auxObjMap);
       });
