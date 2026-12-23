@@ -381,7 +381,7 @@
       const [despachos, tipos, clientes] = await Promise.all([
         api('GET', `/despachos?estado=eq.en_ruta&${orFilter}&order=created_at.desc`),
         api('GET', '/tipos_canastilla?activo=eq.true&order=nombre.asc'),
-        api('GET', '/clientes?activo=eq.true&order=nombre.asc'),
+        getTodosClientesActivos(),
       ]);
 
       _tipos     = tipos || [];
@@ -470,6 +470,18 @@
     });
   }
 
+  async function getTodosClientesActivos() {
+    const todos = [];
+    const pageSize = 1000;
+    const base = '/clientes?activo=eq.true&order=nombre.asc';
+    for (let offset = 0; ; offset += pageSize) {
+      const page = (await api('GET', `${base}&limit=${pageSize}&offset=${offset}`)) || [];
+      todos.push(...page);
+      if (page.length < pageSize) break;
+    }
+    return todos;
+  }
+
   function _zonaCoincide(zonaCliente, zonasRuta) {
     if (!zonaCliente || !zonasRuta.length) return false;
     const zc = norm(zonaCliente);
@@ -491,7 +503,7 @@
 
     const items = q
       ? base.filter(c => norm(`${c.nombre} ${c.codigo || ''} ${c.zona || ''} ${c.ciudad || ''}`).includes(q))
-      : base.slice(0, 40);
+      : (_zonasRuta.length ? base : base.slice(0, 40));
 
     if (!items.length) {
       const msgZona = (_zonasRuta.length)
@@ -505,7 +517,8 @@
       return;
     }
 
-    listEl.innerHTML = items.slice(0, 40).map(c => `
+    const visibles = q || !_zonasRuta.length ? items.slice(0, 100) : items;
+    listEl.innerHTML = visibles.map(c => `
       <div class="cli-item" data-id="${esc(c.id)}">
         <div>
           <div class="cli-name">${esc(c.nombre)}</div>
