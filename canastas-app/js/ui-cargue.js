@@ -298,7 +298,7 @@ const UI_CARGUE = (() => {
         ? `<span style="font-size:.7rem;background:#DBEAFE;color:#1D4ED8;padding:.1rem .4rem;border-radius:4px;font-weight:600;margin-left:.35rem">🔄 ${UI.escapeHtml(tipoReemplLabel)}</span>`
         : '';
       const otrasNovedades = tieneNovedad && verif?.descripcion_novedad && !esReemplazo
-        ? `<div style="font-size:.72rem;color:#92400E;margin-top:.15rem;padding-left:1.4rem">${UI.escapeHtml(verif.descripcion_noved)}</div>`
+        ? `<div style="font-size:.72rem;color:#92400E;margin-top:.15rem;padding-left:1.4rem">${UI.escapeHtml(verif.descripcion_novedad)}</div>`
         : '';
       return `<label class="checkbox-label" style="flex-direction:column;align-items:flex-start">
         <div>
@@ -306,7 +306,7 @@ const UI_CARGUE = (() => {
             data-zona="${UI.escapeHtml(z.zona)}" data-tipo="${UI.escapeHtml(z.tipo_id)}"
             data-cantidad="${z.cantidad_programada}"
             data-novedad="${tieneNovedad ? '1' : '0'}"
-            data-tipo-reemplazo="${UI.escapeHtml(esReemplazo && verif?.descripcion_novedad ? (verif.descripcion_noved.match(/Reemplazo con:\s*([^\s.]+(?:\s+[^\s.]+)*)/)?.[1]?.trim().toLowerCase().replace(/ /g,'_').replace(/·.*/,'').trim() || '') : '')}" />
+            data-tipo-reemplazo="${UI.escapeHtml(esReemplazo && verif?.descripcion_novedad ? (verif.descripcion_novedad.match(/Reemplazo con:\s*([^\s.]+(?:\s+[^\s.]+)*)/)?.[1]?.trim().toLowerCase().replace(/ /g,'_').replace(/·.*/,'').trim() || '') : '')}" />
           ${badgeFecha}<strong>${UI.escapeHtml(z.zona)}</strong> — ${UI.escapeHtml(t.nombre || z.tipo_id)} — ${z.cantidad_programada} uds.${badgeEstado}${badgeSust}${infoReemplazo}
         </div>
         ${otrasNovedades}
