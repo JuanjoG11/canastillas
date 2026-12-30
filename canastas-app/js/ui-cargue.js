@@ -375,10 +375,11 @@ const UI_CARGUE = (() => {
 
       const zonas = [];
       for (const cb of zonasChecked) {
-        const id      = cb.value;
-        const tipoId  = cb.dataset.tipo;
-        const cantLib = parseInt(cb.dataset.cantidad, 10) || 0;
-        const aj      = ajustes[id] || {};
+        const id       = cb.value;
+        const tipoId   = cb.dataset.tipo;
+        const cantLib  = parseInt(cb.dataset.cantidad, 10) || 0;
+        const tieneNov = cb.dataset.novedad === '1';
+        const aj       = ajustes[id] || {};
         const red     = Math.max(0, parseInt(aj.reduccion    || '0', 10) || 0);
         const trans   = Math.max(0, parseInt(aj.transitorios || '0', 10) || 0);
         // reduccion y transitorios restan
@@ -394,7 +395,8 @@ const UI_CARGUE = (() => {
         if (_esPequena(tipoId) && ((aj.pequena_naranja || 0) + (aj.pequena_negra || 0)) > 0) {
           const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
           // Solo bloquea si el total de color SUPERA el final (no si es menor — lo restante queda como genérico)
-          if (totalColor > cantFin) {
+          // Excepción: cuando hay novedad de reemplazo el total puede superar lo liberado
+          if (totalColor > cantFin && !tieneNov) {
             UI.toast(`En la zona ${cb.dataset.zona} naranja+negra (${totalColor}) supera el total final (${cantFin})`, 'error');
             return;
           }
@@ -632,12 +634,12 @@ const UI_CARGUE = (() => {
                   </div>
                   <div style="font-size:.78rem;color:var(--gray-600)">
                     Total: <strong id="c-total-color-${UI.escapeHtml(id)}"
-                      style="color:${totalColor > cantFin ? 'var(--danger)' : totalColor > 0 && totalColor === cantFin ? 'var(--success)' : 'var(--gray-500)'}">
+                      style="color:${totalColor > cantFin && !tieneNov ? 'var(--danger)' : totalColor > 0 && totalColor === cantFin ? 'var(--success)' : 'var(--gray-500)'}">
                       ${totalColor}
                     </strong> / ${cantFin}
                     <span id="c-color-info-${UI.escapeHtml(id)}" style="margin-left:.4rem;font-weight:600;
-                      color:${totalColor > cantFin ? 'var(--danger)' : totalColor > 0 && totalColor < cantFin ? 'var(--warning)' : 'transparent'}">
-                      ${totalColor > cantFin ? '⚠️ supera el total' : totalColor > 0 && totalColor < cantFin ? `faltan ${cantFin - totalColor}` : '—'}
+                      color:${totalColor > cantFin && !tieneNov ? 'var(--danger)' : totalColor > cantFin && tieneNov ? 'var(--warning)' : totalColor > 0 && totalColor < cantFin ? 'var(--warning)' : 'transparent'}">
+                      ${totalColor > cantFin && !tieneNov ? '⚠️ supera el total' : totalColor > cantFin && tieneNov ? '⚠️ supera liberado (novedad)' : totalColor > 0 && totalColor < cantFin ? `faltan ${cantFin - totalColor}` : '—'}
                     </span>
                   </div>
                 </div>
@@ -764,7 +766,9 @@ const UI_CARGUE = (() => {
             finEl.textContent = fin;
             finEl.style.color = fin < 0 ? 'var(--danger)' : 'var(--brand)';
           }
-          _actualizarIndicadorColor(id, fin);
+          const cbNov   = document.querySelector(`input[name="zonas"][value="${CSS.escape(id)}"]`);
+          const novAjus = cbNov ? cbNov.dataset.novedad === '1' : false;
+          _actualizarIndicadorColor(id, fin, novAjus);
         });
       });
 
@@ -798,8 +802,9 @@ const UI_CARGUE = (() => {
           ajustes[id][color] = Math.max(0, parseInt(inp.value || '0', 10) || 0);
           const cb      = document.querySelector(`input[name="zonas"][value="${CSS.escape(id)}"]`);
           const cantLib = cb ? (parseInt(cb.dataset.cantidad, 10) || 0) : 0;
+          const tieneNovColor = cb ? cb.dataset.novedad === '1' : false;
           const fin     = _calcFin(cantLib, ajustes[id]);
-          _actualizarIndicadorColor(id, fin);
+          _actualizarIndicadorColor(id, fin, tieneNovColor);
         });
       });
 
@@ -826,20 +831,24 @@ const UI_CARGUE = (() => {
       });
     }
 
-    function _actualizarIndicadorColor(id, cantFin) {
+    function _actualizarIndicadorColor(id, cantFin, tieneNov) {
       const totalEl = document.getElementById(`c-total-color-${id}`);
       const infoEl  = document.getElementById(`c-color-info-${id}`);
       if (!totalEl) return;
       const aj    = ajustes[id] || {};
       const total = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
       totalEl.textContent = total;
-      totalEl.style.color = total > cantFin  ? 'var(--danger)'
+      totalEl.style.color = total > cantFin && !tieneNov ? 'var(--danger)'
                           : total > 0 && total === cantFin ? 'var(--success)'
                           : 'var(--gray-500)';
       if (infoEl) {
-        if (total > cantFin) {
+        if (total > cantFin && !tieneNov) {
           infoEl.textContent = '⚠️ supera el total';
           infoEl.style.color = 'var(--danger)';
+          infoEl.style.visibility = 'visible';
+        } else if (total > cantFin && tieneNov) {
+          infoEl.textContent = '⚠️ supera liberado (novedad)';
+          infoEl.style.color = 'var(--warning)';
           infoEl.style.visibility = 'visible';
         } else if (total > 0 && total < cantFin) {
           infoEl.textContent = `faltan ${cantFin - total}`;
