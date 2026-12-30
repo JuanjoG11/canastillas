@@ -395,8 +395,8 @@ const UI_CARGUE = (() => {
         if (_esPequena(tipoId) && ((aj.pequena_naranja || 0) + (aj.pequena_negra || 0)) > 0) {
           const totalColor = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
           // Solo bloquea si el total de color SUPERA el final (no si es menor — lo restante queda como genérico)
-          // Excepción: cuando hay novedad de reemplazo el total puede superar lo liberado
-          if (totalColor > cantFin && !tieneNov) {
+          // No se bloquea: el despachador puede ingresar más del liberado
+          if (false) {
             UI.toast(`En la zona ${cb.dataset.zona} naranja+negra (${totalColor}) supera el total final (${cantFin})`, 'error');
             return;
           }
@@ -634,12 +634,12 @@ const UI_CARGUE = (() => {
                   </div>
                   <div style="font-size:.78rem;color:var(--gray-600)">
                     Total: <strong id="c-total-color-${UI.escapeHtml(id)}"
-                      style="color:${totalColor > cantFin && !tieneNov ? 'var(--danger)' : totalColor > 0 && totalColor === cantFin ? 'var(--success)' : 'var(--gray-500)'}">
+                      style="color:${totalColor > 0 && totalColor === cantFin ? 'var(--success)' : 'var(--gray-500)'}">
                       ${totalColor}
                     </strong> / ${cantFin}
                     <span id="c-color-info-${UI.escapeHtml(id)}" style="margin-left:.4rem;font-weight:600;
-                      color:${totalColor > cantFin && !tieneNov ? 'var(--danger)' : totalColor > cantFin && tieneNov ? 'var(--warning)' : totalColor > 0 && totalColor < cantFin ? 'var(--warning)' : 'transparent'}">
-                      ${totalColor > cantFin && !tieneNov ? '⚠️ supera el total' : totalColor > cantFin && tieneNov ? '⚠️ supera liberado (novedad)' : totalColor > 0 && totalColor < cantFin ? `faltan ${cantFin - totalColor}` : '—'}
+                      color:${totalColor > cantFin ? 'var(--warning)' : totalColor > 0 && totalColor < cantFin ? 'var(--warning)' : 'transparent'}">
+                      ${totalColor > cantFin ? '⚠️ supera liberado' : totalColor > 0 && totalColor < cantFin ? `faltan ${cantFin - totalColor}` : '—'}
                     </span>
                   </div>
                 </div>
@@ -838,16 +838,11 @@ const UI_CARGUE = (() => {
       const aj    = ajustes[id] || {};
       const total = (aj.pequena_naranja || 0) + (aj.pequena_negra || 0);
       totalEl.textContent = total;
-      totalEl.style.color = total > cantFin && !tieneNov ? 'var(--danger)'
-                          : total > 0 && total === cantFin ? 'var(--success)'
+      totalEl.style.color = total > 0 && total === cantFin ? 'var(--success)'
                           : 'var(--gray-500)';
       if (infoEl) {
-        if (total > cantFin && !tieneNov) {
-          infoEl.textContent = '⚠️ supera el total';
-          infoEl.style.color = 'var(--danger)';
-          infoEl.style.visibility = 'visible';
-        } else if (total > cantFin && tieneNov) {
-          infoEl.textContent = '⚠️ supera liberado (novedad)';
+        if (total > cantFin) {
+          infoEl.textContent = '⚠️ supera liberado';
           infoEl.style.color = 'var(--warning)';
           infoEl.style.visibility = 'visible';
         } else if (total > 0 && total < cantFin) {
